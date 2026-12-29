@@ -1,0 +1,1261 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Cande Boom — El juego de adivinar en equipo</title>
+    <meta name="description" content="Cande Boom: describe, di una sola palabra y haz mímica. Miles de cartas que se renuevan en cada partida, en un solo archivo exportable." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.75rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      :root {
+        color-scheme: light dark;
+        --bg: #eceaff;
+        --bg-dot: #d9d3ff;
+        --surface: #ffffff;
+        --surface-2: #f4f2ff;
+        --ink: #1c1440;
+        --ink-soft: #55497f;
+        --line: #1c1440;
+        --yellow: #ffd23f;
+        --pink: #ff5d8f;
+        --teal: #00bfa6;
+        --violet: #7c5cff;
+        --orange: #ff7a29;
+        --red: #ef476f;
+        --shadow: 6px 6px 0 var(--line);
+        --shadow-sm: 4px 4px 0 var(--line);
+        --radius: 20px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14102a;
+          --bg-dot: #241d4d;
+          --surface: #221b45;
+          --surface-2: #2b2260;
+          --ink: #f4f1ff;
+          --ink-soft: #bdb2ea;
+          --line: #0a0720;
+          --shadow: 6px 6px 0 rgba(0,0,0,.55);
+          --shadow-sm: 4px 4px 0 rgba(0,0,0,.55);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        font-family: "Archivo", system-ui, sans-serif;
+        background: var(--bg);
+        background-image: radial-gradient(var(--bg-dot) 2.2px, transparent 2.2px);
+        background-size: 26px 26px;
+        color: var(--ink);
+        min-height: 100dvh;
+      }
+      .wrap { max-width: 680px; margin: 0 auto; padding: 20px 16px 48px; }
+      .display { font-family: "Archivo Black", "Archivo", sans-serif; letter-spacing: .01em; }
+
+      /* ---------- generic ---------- */
+      .screen { display: none; }
+      .screen.active { display: block; animation: pop .25s ease; }
+      @keyframes pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) {
+        .screen.active { animation: none; }
+        * { transition: none !important; }
+      }
+      .btn {
+        appearance: none; border: 3px solid var(--line); border-radius: 999px;
+        font-family: inherit; font-weight: 800; font-size: 1rem; cursor: pointer;
+        padding: 12px 22px; background: var(--surface); color: var(--ink);
+        box-shadow: var(--shadow-sm); transition: transform .08s ease, box-shadow .08s ease;
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        text-decoration: none; text-align: center;
+      }
+      .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--line); }
+      .btn.primary { background: var(--yellow); color: #1c1440; font-size: 1.15rem; padding: 16px 28px; width: 100%; }
+      .btn.pink { background: var(--pink); color: #fff; }
+      .btn.ghost { box-shadow: none; border-color: transparent; background: transparent; color: var(--ink-soft); }
+      .btn:disabled { opacity: .45; cursor: not-allowed; }
+      .panel {
+        background: var(--surface); border: 3px solid var(--line); border-radius: var(--radius);
+        box-shadow: var(--shadow); padding: 20px; margin-bottom: 18px;
+      }
+      .panel h2 { margin: 0 0 6px; font-size: 1.05rem; }
+      .panel .hint { margin: 0 0 14px; color: var(--ink-soft); font-size: .92rem; line-height: 1.45; }
+      .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+      .seg button {
+        flex: 1 1 auto; min-width: 72px; border: 3px solid var(--line); background: var(--surface-2);
+        color: var(--ink); border-radius: 14px; font-family: inherit; font-weight: 800; font-size: 1rem;
+        padding: 10px 8px; cursor: pointer;
+      }
+      .seg button[aria-pressed="true"] { background: var(--violet); color: #fff; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chips button {
+        border: 3px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--ink);
+        font-family: inherit; font-weight: 700; font-size: .92rem; padding: 9px 14px; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 7px; min-height: 2.75rem;
+      }
+      .chips button .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+      .chips button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+      @media (prefers-color-scheme: dark) { .chips button[aria-pressed="true"] { background: var(--yellow); color: #1c1440; } }
+      .chips button[aria-pressed="false"] { opacity: .55; }
+
+      /* ---------- palabras propias ---------- */
+      .custom-box { margin-top: 18px; border-top: 3px dashed var(--line); padding-top: 16px; }
+      .custom-box h3 { margin: 0 0 6px; font-size: 1rem; }
+      .custom-box .hint { margin-bottom: 12px; }
+      .custom-add { display: flex; flex-wrap: wrap; gap: 8px; }
+      .custom-add input {
+        flex: 1 1 220px; min-width: 0; border: 3px solid var(--line); border-radius: 12px;
+        background: var(--surface-2); color: var(--ink); font-family: inherit; font-weight: 700;
+        font-size: 1rem; padding: 10px 14px;
+      }
+      .custom-add .btn { flex: none; }
+      .custom-feedback { min-height: 1.35em; margin: 10px 0 0; font-weight: 700; color: var(--ink-soft); font-size: .92rem; }
+      .custom-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+      .custom-list li {
+        display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+        background: var(--surface-2); border: 2.5px solid var(--line); border-radius: 999px;
+        padding: 4px 6px 4px 13px; font-weight: 700; font-size: .92rem;
+      }
+      .custom-list .word-text { overflow-wrap: anywhere; }
+      .custom-list button {
+        flex: none; width: 34px; height: 34px; min-height: 34px; border: 0; border-radius: 50%;
+        background: transparent; color: var(--ink-soft); font-family: inherit; font-weight: 900;
+        font-size: .95rem; cursor: pointer; padding: 0;
+      }
+      .custom-list button:hover, .custom-list button:focus-visible { background: var(--red); color: #fff; }
+      .custom-empty { margin: 10px 0 0; color: var(--ink-soft); font-weight: 600; font-size: .92rem; }
+      .export-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .export-row .btn { flex: 1 1 180px; font-size: .92rem; padding: 10px 14px; cursor: pointer; }
+
+      /* ---------- devolver cartas al mazo ---------- */
+      .return-hint { margin: 0 0 10px; color: var(--ink-soft); font-weight: 600; font-size: .92rem; line-height: 1.45; }
+      .turn-words ul.return-list li { background: transparent; border: 0; padding: 0; }
+      .return-word {
+        display: inline-flex; align-items: center; gap: 7px; max-width: 100%; text-align: left;
+        background: var(--surface); color: var(--ink); border: 2.5px solid var(--line); border-radius: 999px;
+        font-family: inherit; font-weight: 700; font-size: .92rem; padding: 7px 13px; cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+      .return-word:hover, .return-word:focus-visible { background: var(--yellow); color: #1c1440; }
+      .return-word .undo { flex: none; font-weight: 900; color: var(--red); }
+      .return-word .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+      .return-note { min-height: 1.35em; margin: 12px 0 0; font-weight: 800; color: var(--ink-soft); font-size: .92rem; }
+      #roundend-words-wrap { margin-top: 20px; text-align: left; }
+
+      /* ---------- setup ---------- */
+      .hero { text-align: center; padding: 14px 4px 22px; }
+      .hero .badge {
+        display: inline-block; background: var(--pink); color: #fff; font-weight: 800; font-size: .8rem;
+        letter-spacing: .08em; text-transform: uppercase; padding: 6px 14px; border-radius: 999px;
+        border: 3px solid var(--line); transform: rotate(-2deg);
+      }
+      .hero h1 { font-size: clamp(2.6rem, 11vw, 4.2rem); line-height: .95; margin: 16px 0 10px; text-transform: uppercase; }
+      .hero h1 .t1 { color: var(--violet); }
+      .hero h1 .t2 { color: var(--pink); }
+      .hero p { margin: 0 auto; max-width: 46ch; color: var(--ink-soft); font-size: 1.02rem; line-height: 1.5; font-weight: 500; }
+      .team-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+      .team-dot { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--line); flex: none; }
+      .team-row input {
+        flex: 1; min-width: 0; border: 3px solid var(--line); border-radius: 12px; background: var(--surface-2);
+        color: var(--ink); font-family: inherit; font-weight: 700; font-size: 1rem; padding: 10px 14px;
+      }
+      .team-row .remove {
+        flex: none; width: 44px; height: 44px; border-radius: 12px; border: 3px solid var(--line);
+        background: var(--surface); color: var(--ink); font-size: 1.1rem; font-weight: 800; cursor: pointer;
+      }
+      .rounds-explain { display: grid; gap: 10px; }
+      @media (min-width: 560px) { .rounds-explain { grid-template-columns: repeat(3, 1fr); } }
+      .round-step { border: 3px solid var(--line); border-radius: 16px; padding: 14px; background: var(--surface-2); }
+      .round-step .num {
+        display: inline-flex; width: 30px; height: 30px; border-radius: 50%; align-items: center; justify-content: center;
+        font-family: "Archivo Black", sans-serif; color: #fff; border: 2.5px solid var(--line); margin-bottom: 8px; font-size: .95rem;
+      }
+      .round-step h3 { margin: 0 0 4px; font-size: .98rem; }
+      .round-step p { margin: 0; font-size: .88rem; line-height: 1.45; color: var(--ink-soft); }
+      .error { display: none; background: var(--red); color: #fff; font-weight: 700; border: 3px solid var(--line);
+        border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+      .error.show { display: block; }
+
+      /* ---------- scoreboard ---------- */
+      .scoreboard { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+      .score-chip {
+        flex: 1 1 120px; border: 3px solid var(--line); border-radius: 14px; padding: 8px 12px;
+        background: var(--surface); display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: .92rem;
+      }
+      .score-chip .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+      .score-chip .pts { margin-left: auto; font-family: "Archivo Black", sans-serif; font-size: 1.1rem; }
+      .score-chip.turn { outline: 4px solid var(--yellow); outline-offset: 1px; }
+
+      /* ---------- pass / interstitial ---------- */
+      .pass-card { text-align: center; padding: 34px 22px; }
+      .pass-card .who { font-size: clamp(1.7rem, 7vw, 2.4rem); line-height: 1.1; margin: 6px 0 4px; }
+      .pass-card .sub { color: var(--ink-soft); font-weight: 600; margin: 0 0 8px; line-height: 1.5; }
+      .round-banner {
+        display: inline-block; border: 3px solid var(--line); border-radius: 999px; padding: 7px 16px;
+        font-weight: 800; font-size: .9rem; color: #1c1440; margin-bottom: 12px;
+      }
+      .rule-box { border: 3px dashed var(--line); border-radius: 16px; padding: 14px 16px; margin: 16px 0 22px;
+        background: var(--surface-2); font-weight: 600; line-height: 1.5; }
+      .rule-box strong { display: block; font-size: 1.05rem; margin-bottom: 2px; }
+      .meta-line { color: var(--ink-soft); font-weight: 700; font-size: .92rem; margin-top: 14px; }
+
+      /* ---------- play ---------- */
+      .timer-wrap { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+      .timer-num {
+        font-family: "Archivo Black", sans-serif; font-size: 2.4rem; line-height: 1; min-width: 86px; text-align: center;
+        border: 3px solid var(--line); border-radius: 16px; background: var(--surface); padding: 8px 4px; box-shadow: var(--shadow-sm);
+      }
+      .timer-num.low { background: var(--red); color: #fff; animation: blink .5s steps(2) infinite; }
+      @keyframes blink { 50% { transform: scale(1.06); } }
+      @media (prefers-reduced-motion: reduce) { .timer-num.low { animation: none; } }
+      .timer-wrap { position: relative; }
+      .penalty-pop {
+        position: absolute; left: 64px; top: -16px; z-index: 2; pointer-events: none;
+        font-family: "Archivo Black", sans-serif; font-size: 1.05rem; color: #fff;
+        background: var(--red); border: 3px solid var(--line); border-radius: 999px;
+        padding: 3px 12px; transform: rotate(-6deg); opacity: 0;
+      }
+      .penalty-pop.show { opacity: 1; animation: penalty-pop .95s ease forwards; }
+      @keyframes penalty-pop {
+        0% { opacity: 0; transform: rotate(-6deg) translateY(8px) scale(.8); }
+        20% { opacity: 1; transform: rotate(-6deg) translateY(0) scale(1.08); }
+        70% { opacity: 1; }
+        100% { opacity: 0; transform: rotate(-6deg) translateY(-16px) scale(1); }
+      }
+      .timer-num.penalty { animation: penalty-flash .45s ease; }
+      @keyframes penalty-flash {
+        0% { background: var(--red); color: #fff; transform: scale(1.14) rotate(-2deg); }
+        100% { transform: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .penalty-pop.show, .timer-num.penalty { animation: none; }
+      }
+      .timer-track { flex: 1; height: 22px; border: 3px solid var(--line); border-radius: 999px; background: var(--surface); overflow: hidden; }
+      .timer-fill { height: 100%; width: 100%; background: var(--teal); transition: width .12s linear; }
+      .timer-fill.low { background: var(--red); }
+      .pause-btn { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 3px solid var(--line);
+        background: var(--yellow); font-size: 1.15rem; cursor: pointer; box-shadow: var(--shadow-sm); }
+      .game-card {
+        border: 3.5px solid var(--line); border-radius: 26px; background: var(--yellow); color: #1c1440;
+        box-shadow: var(--shadow); padding: 30px 22px 26px; text-align: center; margin-bottom: 18px;
+        min-height: 218px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      }
+      .game-card.flip { animation: flip .22s ease; }
+      @keyframes flip { 0% { transform: rotate(-1.2deg) scale(.97); } 100% { transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .game-card.flip { animation: none; } }
+      .cat-chip { display: inline-block; background: #1c1440; color: #ffd23f; font-weight: 800; font-size: .78rem;
+        letter-spacing: .09em; text-transform: uppercase; padding: 6px 13px; border-radius: 999px; }
+      .word { font-family: "Archivo Black", sans-serif; font-size: clamp(1.65rem, 7.2vw, 2.7rem); line-height: 1.12; margin: 0; overflow-wrap: break-word; }
+      .play-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; }
+      .play-actions .btn { width: 100%; padding: 18px 10px; font-size: 1.12rem; }
+      .btn.pass { background: var(--surface); }
+      .btn.got { background: var(--teal); color: #fff; }
+      .turn-words { margin-top: 16px; }
+      .turn-words h3 { font-size: .9rem; margin: 0 0 8px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .06em; }
+      .turn-words ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+      .turn-words li { background: var(--surface); border: 2.5px solid var(--line); border-radius: 999px; padding: 4px 12px; font-weight: 700; font-size: .88rem; }
+      .paused-veil { display: none; text-align: center; font-weight: 800; color: var(--ink-soft); margin-top: 12px; }
+      .paused-veil.show { display: block; }
+
+      /* ---------- summary / standings / final ---------- */
+      .big-count { font-family: "Archivo Black", sans-serif; font-size: 3.4rem; line-height: 1; text-align: center; margin: 8px 0 2px; }
+      .center { text-align: center; }
+      table.standings { width: 100%; border-collapse: collapse; font-weight: 700; }
+      table.standings th, table.standings td { padding: 10px 8px; text-align: left; border-bottom: 2.5px solid var(--surface-2); font-size: .98rem; }
+      table.standings td.pts, table.standings th.pts { text-align: right; font-family: "Archivo Black", sans-serif; }
+      table.standings tr.leader td { color: var(--violet); }
+      .podium { display: grid; gap: 10px; margin: 18px 0; }
+      .podium-row { display: flex; align-items: center; gap: 12px; border: 3px solid var(--line); border-radius: 16px;
+        padding: 14px 16px; background: var(--surface-2); font-weight: 800; font-size: 1.05rem; }
+      .podium-row.first { background: var(--yellow); color: #1c1440; font-size: 1.25rem; }
+      .podium-row .medal { font-size: 1.5rem; flex: none; }
+      .podium-row .pts { margin-left: auto; font-family: "Archivo Black", sans-serif; }
+      .stack { display: grid; gap: 12px; }
+      .trophy { font-size: 4rem; text-align: center; line-height: 1.1; }
+      footer { text-align: center; color: var(--ink-soft); font-size: .85rem; font-weight: 600; padding-top: 6px; line-height: 1.5; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <!-- ============ SETUP ============ -->
+      <section class="screen active" id="screen-setup">
+        <div class="hero">
+          <span class="badge">💥 Juego de fiesta · En equipo</span>
+          <h1 class="display"><span class="t1">Cande</span> <span class="t2">Boom!</span></h1>
+          <p>Adivina el máximo de cartas antes de que se acabe el tiempo. El mazo no se acaba nunca: hay <strong id="bank-count">miles de</strong> cartas posibles entre palabras, personajes, películas, lugares, conceptos y retos que se combinan al momento, y no se repiten entre partidas mientras quede mazo por descubrir.</p>
+        </div>
+
+        <div class="error" id="setup-error" role="alert"></div>
+
+        <div class="panel">
+          <h2>Equipos</h2>
+          <p class="hint">De 2 a 4 equipos. Escribe el nombre de cada uno.</p>
+          <div id="team-list"></div>
+          <button class="btn" id="add-team" type="button">+ Añadir equipo</button>
+        </div>
+
+        <div class="panel">
+          <h2>Cartas por partida</h2>
+          <p class="hint">Esas mismas cartas se juegan en las 3 rondas.</p>
+          <div class="seg" id="seg-cards" role="group" aria-label="Número de cartas">
+            <button type="button" data-value="24">24</button>
+            <button type="button" data-value="36" aria-pressed="true">36</button>
+            <button type="button" data-value="48">48</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Tiempo por turno</h2>
+          <div class="seg" id="seg-time" role="group" aria-label="Segundos por turno">
+            <button type="button" data-value="30">30 s</button>
+            <button type="button" data-value="45" aria-pressed="true">45 s</button>
+            <button type="button" data-value="60">60 s</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Categorías</h2>
+          <p class="hint">Toca para activar o desactivar. Los «retos locos» se generan combinando personajes, acciones y lugares al momento: hay millones de combinaciones distintas, así que el mazo se renueva solo, sin conexión y sin IA.</p>
+          <div class="chips" id="cat-chips"></div>
+          <div class="custom-box">
+            <h3>Palabras propias <span id="custom-count"></span></h3>
+            <p class="hint">Registra tus palabras y conceptos (nombres, lugares, bromas internas…) y entrarán mezclados al azar en el mazo de cada partida, mientras la categoría esté activada. Puedes añadir varias de golpe separadas por comas. Para conservarlas entre visitas, descárgalas en un archivo o descarga el juego entero con ellas ya dentro (abajo), y vuelve a importarlas cuando quieras.</p>
+            <form class="custom-add" id="custom-form">
+              <input type="text" id="custom-input" maxlength="300" placeholder="Ej.: La terraza, El primo de Cuenca…" aria-label="Nueva palabra o concepto propio" autocomplete="off" />
+              <button class="btn pink" type="submit">Añadir</button>
+            </form>
+            <p class="custom-feedback" id="custom-feedback" aria-live="polite"></p>
+            <ul class="custom-list" id="custom-list"></ul>
+            <p class="custom-empty" id="custom-empty">Todavía no has registrado ninguna palabra propia.</p>
+            <div class="export-row">
+              <button class="btn" id="export-words" type="button">⬇ Descargar mis palabras</button>
+              <label class="btn" for="import-words">⬆ Importar palabras</label>
+              <input type="file" id="import-words" accept=".txt,.csv,text/plain" hidden />
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Cómo se juega</h2>
+          <div class="rounds-explain">
+            <div class="round-step">
+              <span class="num" style="background:var(--teal)">1</span>
+              <h3>Describe</h3>
+              <p>Explica la carta con todas las palabras que quieras, menos la propia palabra ni partes de ella.</p>
+            </div>
+            <div class="round-step">
+              <span class="num" style="background:var(--violet)">2</span>
+              <h3>Una palabra</h3>
+              <p>Las mismas cartas, pero solo puedes dar UNA palabra como pista. ¡A acordarse de la ronda 1!</p>
+            </div>
+            <div class="round-step">
+              <span class="num" style="background:var(--pink)">3</span>
+              <h3>Mímica</h3>
+              <p>Ni una palabra: solo gestos, posturas y caras. Prohibido hablar y hacer ruidos con la boca.</p>
+            </div>
+          </div>
+          <p class="hint" style="margin-top:14px">En cada turno, un jugador describe y su equipo adivina. Si una carta se resiste, pulsa «Pasar»: quedará para el final del montón, pero te costará 5 segundos del turno. Cuando suena la alarma, el turno pasa al siguiente equipo.</p>
+        </div>
+
+        <button class="btn primary" id="start-game" type="button">¡A jugar!</button>
+
+        <div class="panel" style="margin-top:18px">
+          <h2>Llevarte Cande Boom a otro sitio</h2>
+          <p class="hint">Descarga el juego entero en <strong>un solo archivo HTML</strong> (<code>cande-boom.html</code>): ábrelo en cualquier navegador, súbelo a tu propia web o guárdalo donde quieras. Funciona sin servidor y sin conexión, con todo el banco de cartas dentro, y tus palabras propias registradas van incluidas en la copia.</p>
+          <button class="btn pink" id="export-game" type="button" style="width:100%">⬇ Descargar Cande Boom (1 archivo HTML)</button>
+          <p class="custom-feedback" id="export-feedback" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- ============ PASS PHONE ============ -->
+      <section class="screen" id="screen-pass">
+        <div id="scoreboard-pass" class="scoreboard"></div>
+        <div class="panel pass-card">
+          <span class="round-banner" id="pass-round-banner"></span>
+          <p class="sub" style="margin:0">Turno de</p>
+          <p class="who display" id="pass-team-name"></p>
+          <p class="sub">Pásale el móvil a quien vaya a describir.<br>Que el resto del equipo no mire la pantalla.</p>
+          <div class="rule-box">
+            <strong id="pass-rule-title"></strong>
+            <span id="pass-rule-text"></span>
+          </div>
+          <button class="btn primary" id="begin-turn" type="button">Estoy listo · ¡Empieza el tiempo!</button>
+          <p class="meta-line" id="pass-meta"></p>
+        </div>
+      </section>
+
+      <!-- ============ PLAY ============ -->
+      <section class="screen" id="screen-play">
+        <div id="scoreboard-play" class="scoreboard"></div>
+        <div class="timer-wrap">
+          <div class="timer-num" id="timer-num">45</div>
+          <span class="penalty-pop" id="penalty-pop" aria-live="polite"></span>
+          <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
+          <button class="pause-btn" id="pause-btn" type="button" aria-label="Pausar el tiempo">❚❚</button>
+        </div>
+        <div class="game-card" id="game-card">
+          <span class="cat-chip" id="card-cat"></span>
+          <p class="word" id="card-word"></p>
+        </div>
+        <div class="play-actions">
+          <button class="btn pass" id="pass-btn" type="button">Pasar · −5 s</button>
+          <button class="btn got" id="got-btn" type="button">✓ ¡Adivinada!</button>
+        </div>
+        <p class="paused-veil" id="paused-veil">⏸ Tiempo en pausa. Pulsa el botón amarillo para seguir.</p>
+        <div class="turn-words" id="turn-words" hidden>
+          <h3>Adivinadas en este turno</h3>
+          <ul id="turn-words-list"></ul>
+        </div>
+        <p class="meta-line center" id="play-meta"></p>
+      </section>
+
+      <!-- ============ TURN END ============ -->
+      <section class="screen" id="screen-turnend">
+        <div class="panel center">
+          <p class="sub" style="color:var(--ink-soft);font-weight:700;margin:0">⏰ ¡Tiempo! Fin del turno de</p>
+          <h2 class="display" id="turnend-team" style="font-size:1.7rem;margin:8px 0 0"></h2>
+          <p class="big-count" id="turnend-count">0</p>
+          <p style="font-weight:700;color:var(--ink-soft);margin:0 0 18px">cartas adivinadas en este turno</p>
+          <div class="turn-words" id="turnend-words-wrap" hidden style="text-align:left">
+            <p class="return-hint">¿Alguna se marcó como adivinada por error? Tócala para devolverla al mazo y quitar el punto.</p>
+            <ul class="return-list" id="turnend-words-list"></ul>
+            <p class="return-note" id="turnend-return-note" aria-live="polite"></p>
+          </div>
+          <div style="height:18px"></div>
+          <button class="btn primary" id="next-team-btn" type="button">Siguiente equipo →</button>
+        </div>
+      </section>
+
+      <!-- ============ ROUND END ============ -->
+      <section class="screen" id="screen-roundend">
+        <div class="panel">
+          <h2 class="display center" id="roundend-title" style="font-size:1.6rem"></h2>
+          <p class="center" style="color:var(--ink-soft);font-weight:600" id="roundend-sub"></p>
+          <table class="standings" id="roundend-table"></table>
+          <div class="turn-words" id="roundend-words-wrap" hidden>
+            <h3>Palabras acertadas en esta ronda</h3>
+            <p class="return-hint">¿Alguna se marcó como adivinada por error? Tócala para devolverla al mazo y quitar el punto: la ronda seguirá con las cartas devueltas.</p>
+            <ul class="return-list" id="roundend-words-list"></ul>
+            <p class="return-note" id="roundend-return-note" aria-live="polite"></p>
+          </div>
+          <div style="height:20px"></div>
+          <button class="btn primary" id="next-round-btn" type="button"></button>
+        </div>
+      </section>
+
+      <!-- ============ FINAL ============ -->
+      <section class="screen" id="screen-final">
+        <div class="panel">
+          <div class="trophy" aria-hidden="true">🏆</div>
+          <h2 class="display center" style="font-size:1.9rem;margin:6px 0 2px" id="final-winner"></h2>
+          <p class="center" style="color:var(--ink-soft);font-weight:600;margin:0" id="final-sub"></p>
+          <div class="podium" id="final-podium"></div>
+          <table class="standings" id="final-table"></table>
+        </div>
+        <div class="stack">
+          <button class="btn primary" id="play-again" type="button">↻ Otra partida, cartas nuevas</button>
+          <button class="btn" id="back-setup" type="button">Cambiar equipos y ajustes</button>
+        </div>
+      </section>
+
+      <footer>Cande Boom 💥 Las cartas se combinan en el momento y no se repiten entre partidas mientras quede mazo por descubrir: siempre habrá palabras nuevas.</footer>
+    </div>
+
+    <script>
+      "use strict";
+
+      /* ================= BANCO DE CARTAS ================= */
+      var BANKS = {
+        "Personajes famosos": ["Albert Einstein","Marie Curie","Frida Kahlo","Leonardo da Vinci","Cleopatra","Napoleón Bonaparte","William Shakespeare","Mozart","Beethoven","Pablo Picasso","Salvador Dalí","Coco Chanel","Marilyn Monroe","Charles Chaplin","Alfred Hitchcock","Walt Disney","Neil Armstrong","Yuri Gagarin","Cristóbal Colón","Marco Polo","Juana de Arco","Alejandro Magno","Julio César","Gandhi","Martin Luther King","Nelson Mandela","Madre Teresa","El Papa Francisco","La Reina Isabel II","Barack Obama","Donald Trump","Angela Merkel","Rafael Nadal","Lionel Messi","Cristiano Ronaldo","Michael Jordan","Usain Bolt","Serena Williams","Muhammad Ali","Pelé","Maradona","Fernando Alonso","Michael Phelps","Simone Biles","Shakira","Beyoncé","Michael Jackson","Madonna","Freddie Mercury","Elvis Presley","Los Beatles","Rosalía","Bad Bunny","Taylor Swift","Harry Potter","Sherlock Holmes","Don Quijote","La Cenicienta","Blancanieves","Peter Pan","Superman","Batman","Spider-Man","La Sirenita","Shrek","Doraemon","Goku","Pikachu","Mario Bros","Hércules","Thor","Zeus","El Zorro","Robin Hood","El Conde Drácula","Frankenstein","El Hombre Lobo","Santa Claus","El Ratoncito Pérez","Los Reyes Magos"],
+        "Películas y series": ["Titanic","Avatar","El Rey León","Toy Story","Buscando a Nemo","Coco","Frozen","Shrek","Harry Potter y la piedra filosofal","El Señor de los Anillos","Star Wars","La guerra de las galaxias","Parque Jurásico","Jurassic World","Indiana Jones","Regreso al futuro","E.T.","Los cazafantasmas","Men in Black","Matrix","Terminator","RoboCop","Rocky","Rambo","El Padrino","Pulp Fiction","Forrest Gump","Cadena perpetua","El club de la lucha","Gladiator","Braveheart","El silencio de los corderos","Psicosis","Tiburón","King Kong","Godzilla","Avatar: el sentido del agua","Intensamente","Del revés","Up","Wall-E","Ratatouille","Los Increíbles","Monstruos S.A.","Cars","La bella y la bestia","Aladdín","La sirenita","Mary Poppins","El mago de Oz","Casablanca","Lo que el viento se llevó","Cantando bajo la lluvia","Grease","Mamma Mia","La La Land","El gran showman","Joker","Batman: el caballero oscuro","Avengers: Endgame","Iron Man","Capitán América","Black Panther","Wonder Woman","Aquaman","El código Da Vinci","Misión imposible","James Bond: Casino Royale","Fast and Furious","John Wick","Mad Max","El planeta de los simios","Alien","Depredador","Ghost","Dirty Dancing","Pretty Woman","Notting Hill","Cuatro bodas y un funeral","El diario de Bridget Jones"],
+        "Lugares": ["La Torre Eiffel","La Sagrada Familia","El Coliseo de Roma","La Gran Muralla China","Las Pirámides de Egipto","El Machu Picchu","La Estatua de la Libertad","El Big Ben","El Taj Mahal","La Ópera de Sídney","El Cristo Redentor","La Alhambra","El Museo del Louvre","La Plaza Roja","El Gran Cañón","Las Cataratas del Niágara","El desierto del Sáhara","La selva amazónica","El Polo Norte","La Luna","Marte","La Estación Espacial","Un volcán en erupción","El fondo del mar","Una isla desierta","Un castillo medieval","Un faro","Un iglú","Una cabaña en el bosque","El zoo","Un acuario gigante","Un parque de atracciones","La feria del pueblo","Un mercado medieval","Una biblioteca","Un hospital","Una comisaría","Un aeropuerto","Una estación de tren","El metro de Madrid","Un rascacielos","Un puente colgante","Un túnel secreto","Un cementerio antiguo","Una bodega de vinos","Un viñedo","Un campo de girasoles","La playa en verano","Un chiringuito","Un crucero","Un globo aerostático","Una caravana","El Camino de Santiago","La Muralla de Berlín","El Vaticano","La Meca","El Polo Sur","La Antártida","El Everest","Los Alpes","El Caribe","Hawái","Las Vegas","Hollywood","Broadway","El Triángulo de las Bermudas"],
+        "Objetos": ["Un paraguas","Unas tijeras","Un destornillador","Un martillo","Una brújula","Un telescopio","Unos prismáticos","Una lupa","Un candado","Una llave inglesa","Una linterna","Un espejo","Un peine","Un cepillo de dientes","Unas gafas de sol","Un sombrero de copa","Una bufanda","Unos guantes","Una mochila","Una maleta","Un monedero","Un reloj de pulsera","Una calculadora","Una grapadora","Un abrelatas","Una sartén","Una cafetera","Una tetera","Un microondas","Una batidora","Un ventilador","Un aire acondicionado","Una plancha","Una aspiradora","Una escoba","Un cubo de la basura","Una regadera","Una manguera","Una escalera","Una cinta métrica","Un nivel","Una brocha","Un rodillo de pintar","Un taladro","Una sierra","Un clavo","Un tornillo","Una bombilla","Una vela","Un mechero","Unas cerillas","Un extintor","Un botiquín","Un termómetro","Un estetoscopio","Una jeringuilla","Un yeso","Una muleta","Una silla de ruedas","Un bastón","Un andador","Un chupete","Un biberón","Un peluche","Una peonza","Un yo-yo","Una cometa","Un patinete","Un monopatín","Una raqueta","Un balón medicinal","Unas pesas","Una cuerda de saltar"],
+        "Profesiones": ["Médico","Bombero","Policía","Profesor","Cocinero","Panadero","Carnicero","Pescadero","Fontanero","Electricista","Carpintero","Albañil","Pintor","Jardinero","Agricultor","Ganadero","Pastor","Minero","Marinero","Piloto de avión","Conductor de autobús","Taxista","Repartidor","Cartero","Periodista","Fotógrafo","Camarero","Barman","Peluquero","Barbero","Maquillador","Diseñador de moda","Arquitecto","Ingeniero","Abogado","Juez","Notario","Banquero","Contable","Secretario","Bibliotecario","Traductor","Escritor","Poeta","Actor","Cantante de ópera","Bailarín de ballet","Payaso","Mago","Domador de leones","Astronauta","Científico","Veterinario","Dentista","Farmacéutico","Enfermero","Fisioterapeuta","Psicólogo","Entrenador personal","Árbitro","Futbolista","Tenista","Ciclista","Boxeador","Esquiador","Socorrista","Vigilante de seguridad","Detective privado","Espía","Soldado","General","Marino mercante","Capitán de barco","Guía turístico","Recepcionista de hotel","Azafata","Locutor de radio","Presentador de televisión","Youtuber","Influencer","Programador","Diseñador gráfico","Community manager"],
+        "Animales": ["Un elefante","Una jirafa","Un león","Un tigre","Un oso polar","Un panda","Un koala","Un canguro","Un hipopótamo","Un rinoceronte","Un cocodrilo","Una serpiente pitón","Un camaleón","Una tortuga marina","Un pingüino","Un flamenco","Un búho","Un águila","Un loro","Un pavo real","Un avestruz","Un tiburón","Una ballena azul","Un delfín","Un pulpo","Una medusa","Un caballito de mar","Un pez payaso","Una estrella de mar","Un cangrejo ermitaño","Un mono","Un gorila","Un lémur","Un perezoso","Un murciélago","Un zorro","Un lobo","Un ciervo","Un conejo","Una ardilla","Un erizo","Un castor","Una nutria","Un mapache","Una mofeta","Un armadillo","Un ornitorrinco","Una gallina","Un gallo","Un pato","Una oca","Un cerdo","Una vaca","Una oveja","Una cabra","Un burro","Un caballo","Un camello","Una llama","Una alpaca","Un búfalo","Un jabalí","Una hormiga","Una abeja","Una mariposa","Una mariquita","Una araña","Un escorpión","Un caracol","Una lombriz"],
+        "Comida y bebida": ["Una paella","Una tortilla de patatas","Un jamón ibérico","Unas croquetas","Una ensaladilla rusa","Un gazpacho","Un cocido madrileño","Una fabada","Un pulpo a la gallega","Unos churros con chocolate","Una tarta de queso","Un flan","Un arroz con leche","Una natilla","Un helado de turrón","Una pizza margarita","Unos espaguetis a la carbonara","Un sushi","Un ramen","Un taco mexicano","Una hamburguesa con queso","Un perrito caliente","Unas palomitas","Unas patatas bravas","Un bocadillo de calamares","Una empanada gallega","Un pincho de tortilla","Unas aceitunas","Un queso manchego","Un vino tinto","Una caña de cerveza","Un vermut","Un café con leche","Un chocolate caliente","Una horchata","Un zumo de naranja","Una limonada","Un batido de fresa","Un mojito","Una sangría","Un tinto de verano","Agua con gas","Un croissant","Una tostada con tomate","Un huevo frito","Una tortita con sirope","Un gofre","Una magdalena","Un donut","Un brownie","Una galleta de jengibre","Un polvorón","Un mazapán","Un roscón de Reyes","Una torrija","Un buñuelo"],
+        "Deportes y juegos": ["El fútbol","El baloncesto","El tenis","El pádel","El golf","La natación","El atletismo","El ciclismo","El boxeo","El judo","El karate","La esgrima","El esquí","El snowboard","El surf","El windsurf","La vela","El remo","El piragüismo","La escalada","El senderismo","El paracaidismo","El puenting","El rafting","El submarinismo","La pesca","La caza","El tiro con arco","La hípica","El rugby","El voleibol","El balonmano","El waterpolo","El hockey sobre hielo","El patinaje artístico","La gimnasia rítmica","El trampolín","El skateboard","El ajedrez","El póker","El parchís","La oca","El dominó","El mus","La brisca","El cinquillo","El bingo","La lotería","El billar","Los dardos","El ping-pong","El bádminton","El frontón","La petanca","Los bolos","El escondite","El pilla-pilla","La rayuela","Saltar a la comba","El twister","El monopoly","El trivial","El scrabble","El pictionary"],
+        "Conceptos": ["La nostalgia","La libertad","La justicia","La suerte","El destino","La casualidad","Un déjà vu","La intuición","El karma","La paciencia","La pereza","La envidia","Los celos","La vergüenza","El orgullo","La esperanza","La fe","La amistad","El amor a primera vista","Un flechazo","La rutina","El aburrimiento","La adrenalina","El estrés","La resaca","El insomnio","Un bostezo contagioso","El hipo","Un estornudo","La risa floja","Las cosquillas","La piel de gallina","Un escalofrío","El mareo","Las agujetas","Un calambre","El jet lag","La siesta","La sobremesa","El lunes por la mañana","La cuesta de enero","La vuelta al cole","Las vacaciones","La jubilación","La lotería de Navidad","El amigo invisible","La cuesta de septiembre","Un lunes festivo","El puente","La operación salida","El atasco","La hora punta","El teletrabajo","La reunión que pudo ser un email","El grupo de WhatsApp de padres","Los audios de 5 minutos","El modo avión","La batería al 1%","El wifi caído","La contraseña olvidada","El spoiler","El final de temporada","El maratón de series","El sofá, manta y peli"],
+        "Palabras propias": []
+      };
+
+      /* Banco ampliado de Cande Boom: muchas más cartas por categoría
+         y categorías nuevas. Se fusiona con el banco base sin duplicados. */
+      var EXTRA_BANKS = {
+        "Personajes famosos": ["Miguel de Cervantes","Federico García Lorca","Antonio Machado","Sorolla","Velázquez","Goya","Gaudí","Dalí","Miró","Picasso","Rafael Nadal","Pau Gasol","Fernando Alonso","Marc Márquez","Iker Casillas","Andrés Iniesta","Xavi Hernández","Lamine Yamal","Aitana Bonmatí","Alexia Putellas","Carolina Marín","Mireia Belmonte","Javier Bardem","Penélope Cruz","Antonio Banderas","Pedro Almodóvar","Alejandro Sanz","Enrique Iglesias","Julio Iglesias","David Bisbal","Pablo Alborán","C. Tangana","Quevedo","Aitana","Lola Índigo","Ana Mena","Sebastián Yatra","Karol G","Feid","Peso Pluma","Dua Lipa","Ed Sheeran","Adele","Bruno Mars","Justin Bieber","Selena Gomez","Ariana Grande","Billie Eilish","Olivia Rodrigo","Harry Styles","Zendaya","Timothée Chalamet","Tom Holland","Emma Watson","Daniel Radcliffe","Leonardo DiCaprio","Brad Pitt","Angelina Jolie","Tom Cruise","Will Smith","Dwayne Johnson","Chris Hemsworth","Scarlett Johansson","Robert Downey Jr.","Johnny Depp","Meryl Streep","Darth Vader","Yoda","Luke Skywalker","Han Solo","La Princesa Leia","Frodo Bolsón","Gandalf","Legolas","Gollum","Hermione Granger","Ron Weasley","Dumbledore","Voldemort","Hagrid","Katniss Everdeen","James Bond","Indiana Jones","Jack Sparrow","Elsa de Frozen","Anna de Frozen","Olaf","Woody","Buzz Lightyear","Nemo","Dory","Simba","Timón y Pumba","Mickey Mouse","El Pato Donald","Goofy","Bob Esponja","Patricio Estrella","Homer Simpson","Bart Simpson","Lisa Simpson","Marge Simpson","Scooby-Doo","Tom y Jerry","El Coyote y el Correcaminos","Bugs Bunny","El Pájaro Loco","Popeye","Olivia","Astérix","Obélix","Mortadelo y Filemón","Zipi y Zape","El Capitán Trueno","Don Quijote y Sancho Panza","La Celestina","El Lazarillo de Tormes","Carmen","El Cid Campeador","Isabel la Católica","Fernando el Católico","Carlos V","Felipe II","Napoleón","Cleopatra y Marco Antonio","Julio César y Cleopatra","Sócrates","Platón","Aristóteles","Pitágoras","Arquímedes","Galileo Galilei","Isaac Newton","Charles Darwin","Louis Pasteur","Alexander Fleming","Thomas Edison","Nikola Tesla","Steve Jobs","Bill Gates","Elon Musk","Mark Zuckerberg","Jeff Bezos","Amancio Ortega","Florentino Pérez","Joan Laporta","El Rey Felipe VI","La Reina Letizia","La Princesa Leonor","El Papa","El Dalai Lama","La Madre Teresa de Calcuta","Mahatma Gandhi","Winston Churchill","Charles de Gaulle","John F. Kennedy","Marilyn Monroe y Kennedy","Elvis Presley","John Lennon","Paul McCartney","Mick Jagger","David Bowie","Prince","Whitney Houston","Mariah Carey","Celine Dion","Shakira y Piqué","Gerard Piqué","Sergio Ramos","Antoine Griezmann","Kylian Mbappé","Erling Haaland","Jude Bellingham","Vinícius Júnior","Rodri","Neymar","Luis Suárez","Karim Benzema","Luka Modrić","Toni Kroos","Novak Djokovic","Roger Federer","Carlos Alcaraz","Max Verstappen","Lewis Hamilton","Valentino Rossi","Tiger Woods","LeBron James","Stephen Curry","Kobe Bryant","Shaquille O'Neal","Mike Tyson","Conor McGregor","Ilia Topuria"],
+        "Películas y series": ["Oppenheimer","Barbie","Dune","Dune: parte dos","Avatar: el camino del agua","Top Gun: Maverick","John Wick 4","Spider-Man: cruzando el multiverso","Guardianes de la galaxia","Doctor Strange","Thor: Ragnarok","Pantera Negra","Capitana Marvel","Ant-Man","Deadpool","Logan","X-Men","Los Cuatro Fantásticos","Venom","Joker","El Batman","Wonder Woman 1984","Aquaman y el reino perdido","Flash","Shazam","El escuadrón suicida","Aves de presa","Liga de la Justicia","El hombre de acero","Batman v Superman","El caballero oscuro: la leyenda renace","Batman Begins","El origen","Interstellar","Gravity","Marte","La llegada","Blade Runner","Blade Runner 2049","Dune de David Lynch","Alien: el octavo pasajero","Aliens: el regreso","Prometeo","Depredador","Terminator 2","RoboCop","Desafío total","El quinto elemento","Men in Black","Los cazafantasmas","Regreso al futuro II","Regreso al futuro III","E.T., el extraterrestre","Encuentros en la tercera fase","Parque Jurásico","El mundo perdido","Jurassic World: el reino caído","King Kong","Godzilla vs. Kong","Pacific Rim","Transformers","Bumblebee","Misión imposible: Fallout","Misión imposible: sentencia mortal","James Bond: Skyfall","James Bond: Spectre","James Bond: sin tiempo para morir","Casino Royale","Fast & Furious 9","Fast X","John Wick: capítulo 3","Mad Max: furia en la carretera","El planeta de los simios","El reino del planeta de los simios","Avatar","Titanic","El diario de Noa","Ghost","Dirty Dancing","Pretty Woman","Notting Hill","Love Actually","Cuatro bodas y un funeral","El diario de Bridget Jones","Mamma Mia!","Mamma Mia: una y otra vez","La La Land","El gran showman","Grease","Footloose","Flashdance","Fama","Cantando bajo la lluvia","Mary Poppins","Mary Poppins regresa","El mago de Oz","Alicia en el país de las maravillas","Peter Pan","El libro de la selva","La bella y la bestia","Aladdín","La sirenita","El rey león","Pocahontas","Mulán","Hércules","Tarzán","Lilo y Stitch","Monstruos, S.A.","Monstruos University","Buscando a Dory","Del revés 2","Soul","Luca","Red","Elemental","Wish","Vaiana","Vaiana 2","Encanto","Raya y el último dragón","Frozen II","Zootrópolis","Big Hero 6","Rompe Ralph","Enredados","Brave","Cars 2","Cars 3","Toy Story 4","Los Increíbles 2","Coco","Onward","Lightyear","El gato con botas","El gato con botas: el último deseo","Shrek 2","Shrek tercero","Kung Fu Panda","Kung Fu Panda 4","Cómo entrenar a tu dragón","Madagascar","La era de hielo","Gru, mi villano favorito","Los Minions","Mascotas","¡Canta!","Trolls","El bebé jefazo","Sonic, la película","Super Mario Bros: la película","Pokémon: detective Pikachu","Harry Potter y la cámara secreta","Harry Potter y el prisionero de Azkaban","Harry Potter y el cáliz de fuego","Harry Potter y la orden del Fénix","Harry Potter y el misterio del príncipe","Harry Potter y las reliquias de la muerte","Animales fantásticos","El Hobbit","El Señor de los Anillos: las dos torres","El Señor de los Anillos: el retorno del rey","Las crónicas de Narnia","Los juegos del hambre","Divergente","Crepúsculo","Cincuenta sombras de Grey","El código Da Vinci","Ángeles y demonios","Inferno","La chica del tren","Perdida","El silencio de los corderos","Seven","Zodiac","Shutter Island","El sexto sentido","El orfanato","Los otros","El laberinto del fauno","Todo sobre mi madre","Volver","La piel que habito","Dolor y gloria","Mar adentro","El secreto de sus ojos","Relatos salvajes","Ocho apellidos vascos","Ocho apellidos catalanes","Campeones","La isla mínima","El cuerpo","Contratiempo","El inocente","La casa de papel","Élite","Valeria","Paquita Salas","La que se avecina","Aquí no hay quien viva","El ministerio del tiempo","Cuéntame cómo pasó","Física o química","Los Serrano","Aída","Siete vidas","Camera Café","El internado","El barco","Águila Roja","Isabel","Carlos, rey emperador"],
+        "Lugares": ["Bilbao","El Guggenheim de Bilbao","San Sebastián","La playa de la Concha","Vitoria-Gasteiz","Pamplona","Logroño","Santander","Oviedo","Gijón","A Coruña","Santiago de Compostela","Vigo","León","Burgos","Salamanca","Valladolid","Segovia","Ávila","Toledo","Cuenca","Guadalajara","Madrid","La Puerta del Sol","La Gran Vía","El Parque del Retiro","El Museo del Prado","El Museo Reina Sofía","Barcelona","Las Ramblas","El Camp Nou","El Parque Güell","La Casa Batlló","Valencia","La Ciudad de las Artes y las Ciencias","Alicante","Benidorm","Murcia","Cartagena","Almería","Granada","La Alhambra de Granada","Córdoba","La Mezquita de Córdoba","Sevilla","La Giralda","La Plaza de España de Sevilla","Málaga","Marbella","Cádiz","Huelva","Jaén","Badajoz","Cáceres","Mérida","Zaragoza","Huesca","Teruel","Los Pirineos","Andorra","Palma de Mallorca","Ibiza","Menorca","Formentera","Las Palmas de Gran Canaria","Santa Cruz de Tenerife","El Teide","Lanzarote","Fuerteventura","La Palma","Ceuta","Melilla","París","La Torre Eiffel de noche","Londres","El Palacio de Buckingham","Roma","Venecia","Florencia","Milán","Nápoles","Lisboa","Oporto","Berlín","Múnich","Ámsterdam","Bruselas","Brujas","Viena","Praga","Budapest","Varsovia","Cracovia","Estocolmo","Oslo","Copenhague","Helsinki","Reikiavik","Dublín","Edimburgo","Atenas","La Acrópolis","Santorini","Miconos","Estambul","El Cairo","Marrakech","Túnez","Dakar","Nairobi","Ciudad del Cabo","Dubái","Abu Dabi","Doha","Jerusalén","Petra","Bombay","Nueva Delhi","Bangkok","Bali","Singapur","Hong Kong","Pekín","Shanghái","Tokio","Kioto","Seúl","Sídney","Melbourne","Auckland","Honolulu","Los Ángeles","Hollywood Boulevard","San Francisco","El puente Golden Gate","Las Vegas Strip","Nueva York","Times Square","Central Park","Miami","Orlando","Disney World","Chicago","Nueva Orleans","Ciudad de México","Cancún","La Habana","Santo Domingo","San Juan de Puerto Rico","Bogotá","Lima","Machu Picchu","Santiago de Chile","Buenos Aires","Montevideo","Río de Janeiro","El Cristo Redentor de Río","São Paulo","La Patagonia","Las cataratas de Iguazú","El desierto de Atacama","La isla de Pascua","Las Galápagos","La Antártida","El Polo Norte","El círculo polar ártico","La aurora boreal","Un fiordo noruego","Un glaciar","Una cascada","Un lago de montaña","Un río navegable","Un puerto pesquero","Un faro en una tormenta","Un castillo en un acantilado","Un pueblo blanco andaluz","Un caserío vasco","Una masía catalana","Un pazo gallego","Un molino de viento manchego","Un cortijo","Una bodega riojana","Un mercado de abastos","Una plaza mayor","Un casco antiguo","Una catedral gótica","Un monasterio","Una ermita en la montaña","Un dolmen","Una cueva prehistórica","Las cuevas de Altamira","Atapuerca"],
+        "Objetos": ["Un teléfono móvil","Un cargador","Unos auriculares inalámbricos","Un altavoz inteligente","Una tableta","Un ordenador portátil","Un ratón de ordenador","Un teclado","Una impresora","Un escáner","Una cámara de fotos","Un trípode","Un dron","Una consola de videojuegos","Un mando de consola","Unas gafas de realidad virtual","Un reloj inteligente","Una pulsera de actividad","Un cepillo de dientes eléctrico","Un secador de pelo","Una plancha del pelo","Una máquina de afeitar","Un cortauñas","Unas pinzas","Un espejo de aumento","Un neceser","Una crema solar","Un repelente de mosquitos","Unas gafas de buceo","Unas aletas de buceo","Un tubo de snorkel","Una tabla de surf","Un traje de neopreno","Una toalla de playa","Una sombrilla de playa","Una hamaca","Una silla de camping","Una tienda de campaña","Un saco de dormir","Una colchoneta","Una mochila de senderismo","Unos bastones de trekking","Unas botas de montaña","Un chubasquero","Un paraguas plegable","Unas botas de agua","Un abrigo de plumas","Una bufanda de lana","Un gorro de invierno","Unos guantes de esquí","Unas gafas de esquí","Un casco de bicicleta","Un candado de bicicleta","Una bomba de inflar ruedas","Un kit de reparación de pinchazos","Un patinete eléctrico","Un monopatín eléctrico","Unos patines en línea","Unos patines de hielo","Una raqueta de pádel","Una pala de playa","Un balón de fútbol","Un balón de baloncesto","Una canasta","Una red de voleibol","Unos guantes de boxeo","Un saco de boxeo","Una esterilla de yoga","Unas mancuernas","Una banda elástica","Una pelota de pilates","Un rodillo de espuma","Un pulsómetro","Un cronómetro","Un silbato","Una tarjeta amarilla","Una tarjeta roja","Un trofeo","Una medalla de oro","Una copa de campeón","Un diploma","Un birrete de graduación","Una toga","Un maletín","Una cartera de piel","Un llavero","Unas llaves de casa","Un mando a distancia","Unas pilas","Una batería externa","Un cable USB","Un adaptador de enchufe","Una regleta","Un alargador","Una bombilla inteligente","Un termostato","Un detector de humo","Un extintor de incendios","Una caja de herramientas","Un nivel láser","Una cinta aislante","Un cúter","Unas alicates","Una llave Allen","Un destornillador eléctrico","Una lijadora","Una pistola de silicona","Un bote de pintura","Un rodillo de pintura","Una escalera de tijera","Un andamio","Una carretilla","Una pala","Un rastrillo","Unas tijeras de podar","Una regadera automática","Una maceta","Un tiesto de barro","Una semilla","Un bulbo de tulipán","Un ramo de flores","Un jarrón","Una vela aromática","Un incienso","Un difusor","Una lámpara de lava","Un reloj de arena","Un reloj de cuco","Un calendario de adviento","Un árbol de Navidad","Una guirnalda","Un belén","Una estrella de Navidad","Un disfraz de carnaval","Una máscara de Halloween","Una calabaza de Halloween","Un huevo de Pascua","Una cesta de picnic","Una nevera portátil","Un termo","Una cantimplora","Una fiambrera","Un tupper","Papel de aluminio","Film transparente","Una bolsa de la compra reutilizable","Un carrito de la compra","Una báscula de cocina","Un temporizador de cocina","Un delantal","Unos guantes de horno","Una manopla","Un rodillo de amasar","Un molde de bizcocho","Una manga pastelera","Un sacacorchos","Un abridor de botellas","Un tapón de corcho","Una coctelera","Una cubitera","Unos palillos chinos","Una pajita de papel","Un servilletero","Un mantel","Una vajilla","Una cubertería","Una copa de vino","Un vaso de tubo","Una jarra de cerveza"],
+        "Profesiones": ["Un socorrista de piscina","Un monitor de esquí","Un instructor de surf","Un guía de montaña","Un guardabosques","Un guarda forestal","Un bombero forestal","Un piloto de helicóptero","Un controlador aéreo","Un maquinista de tren","Un revisor de tren","Un conductor de tranvía","Un capitán de puerto","Un práctico de puerto","Un buzo profesional","Un pescador de altura","Un mariscador","Un percebeiro","Un recolector de setas","Un trufero","Un apicultor","Un quesero","Un viticultor","Un enólogo","Un sumiller","Un barista","Un chocolatero","Un heladero","Un pastelero","Un confitero","Un charcutero","Un pescadero","Un frutero","Un verdulero","Un florista","Un jardinero paisajista","Un podador","Un leñador","Un carbonero","Un herrero","Un cerrajero","Un cristalero","Un fontanero","Un calefactor","Un instalador de aire acondicionado","Un técnico de ascensores","Un deshollinador","Un limpiacristales","Un barrendero","Un basurero","Un reciclador","Un chatarrero","Un anticuario","Un restaurador de arte","Un conservador de museo","Un archivero","Un documentalista","Un traductor jurado","Un intérprete simultáneo","Un corrector de textos","Un editor","Un agente literario","Un guionista","Un director de cine","Un productor de cine","Un director de fotografía","Un montador de vídeo","Un sonidista","Un maquillador de efectos especiales","Un especialista de cine","Un doble de acción","Un coreógrafo","Un director de orquesta","Un concertino","Un afinador de pianos","Un lutier","Un cantante de coro","Un rapero","Un DJ","Un técnico de sonido","Un iluminador","Un escenógrafo","Un figurinista","Un sastre","Un modisto","Un zapatero","Un peletero","Un joyero","Un relojero","Un óptico","Un audiólogo","Un podólogo","Un osteópata","Un quiropráctico","Un acupuntor","Un homeópata","Un nutricionista","Un dietista","Un entrenador de perros","Un adiestrador de caballos","Un herrador","Un esquilador de ovejas","Un pastor de cabras","Un vaquero","Un torero","Un picador","Un banderillero","Un rejoneador","Un cazador","Un guarda de caza","Un taxidermista","Un embalsamador","Un enterrador","Un tanatopractor","Un forense","Un criminólogo","Un perito judicial","Un detective","Un guardaespaldas","Un vigilante nocturno","Un portero de discoteca","Un acomodador de cine","Un taquillero","Un revisor de autobús","Un inspector de Hacienda","Un auditor","Un asesor fiscal","Un gestor administrativo","Un corredor de seguros","Un agente inmobiliario","Un tasador","Un subastador","Un prestamista","Un cajero de banco","Un director de sucursal","Un comercial","Un representante de ventas","Un teleoperador","Un repartidor de paquetes","Un mensajero en bici","Un conductor de VTC","Un chófer","Un aparcacoches","Un gasolinero","Un mecánico de coches","Un chapista","Un pintor de coches","Un electricista de coches","Un ingeniero de caminos","Un topógrafo","Un geólogo","Un meteorólogo","Un sismólogo","Un vulcanólogo","Un oceanógrafo","Un biólogo marino","Un zoólogo","Un botánico","Un paleontólogo","Un arqueólogo","Un antropólogo","Un sociólogo","Un politólogo","Un economista","Un estadístico","Un matemático","Un físico","Un químico","Un astrónomo","Un astrofísico","Un ingeniero aeroespacial","Un programador de videojuegos","Un diseñador de videojuegos","Un tester de videojuegos","Un streamer","Un creador de contenido","Un editor de vídeo de YouTube","Un fotógrafo de bodas","Un fotógrafo de naturaleza","Un paparazzi","Un reportero de guerra","Un corresponsal","Un presentador del tiempo","Un comentarista deportivo","Un árbitro de VAR","Un entrenador de fútbol","Un ojeador de talentos","Un fisioterapeuta deportivo","Un masajista","Un socorrista de playa","Un vigilante de la playa"],
+        "Animales": ["Un lince ibérico","Un oso pardo","Un lobo ibérico","Un zorro ártico","Un zorro rojo","Un tejón","Una garduña","Un turón","Una comadreja","Un visón","Una nutria de río","Un castor europeo","Un lirón","Un hámster","Un conejillo de indias","Un hurón","Un erizo de mar","Una estrella de mar roja","Un pepino de mar","Una anémona","Un coral","Una esponja marina","Un percebe","Un mejillón","Una ostra","Una almeja","Un berberecho","Una navaja","Un pulpo de roca","Una sepia","Un calamar gigante","Un pez espada","Un atún rojo","Un salmón","Una trucha","Un lucio","Una carpa","Un pez gato","Una anguila","Una morena","Un congrio","Un rodaballo","Un lenguado","Una lubina","Una dorada","Un besugo","Una sardina","Un boquerón","Una anchoa","Un jurel","Una caballa","Un pez globo","Un pez león","Un pez ángel","Un pez disco","Un betta","Un goldfish","Un koi","Un axolote","Una salamandra","Un tritón","Un sapo","Una rana toro","Una rana de cristal","Un camaleón pantera","Un gecko","Una iguana","Un dragón de Komodo","Un varano","Una serpiente de cascabel","Una cobra real","Una mamba negra","Una anaconda","Una boa constrictor","Un caimán","Un gavial","Una tortuga boba","Una tortuga laúd","Un galápago","Un pingüino emperador","Un pingüino de Humboldt","Un albatros","Un petrel","Un cormorán","Una gaviota","Un charrán","Un frailecillo","Un pelícano","Una cigüeña","Una garza real","Un flamenco rosa","Una espátula","Un ibis","Una grulla","Un cisne","Un ánsar","Un pato mandarín","Un pavo real blanco","Un faisán","Una perdiz","Una codorniz","Un urogallo","Un mirlo","Un petirrojo","Un jilguero","Un canario","Un periquito","Una cacatúa","Un guacamayo","Un tucán","Un colibrí","Un martín pescador","Una abubilla","Un pájaro carpintero","Un cuco","Una golondrina","Un vencejo","Un murciélago de la fruta","Un zorro volador","Un mono araña","Un mono aullador","Un tití","Un babuino","Un mandril","Un orangután","Un chimpancé","Un bonobo","Un gibón","Un lémur de cola anillada","Un tarsero","Un perezoso de tres dedos","Un oso hormiguero","Un pangolín","Un equidna","Un wombat","Un demonio de Tasmania","Un quokka","Un wallaby","Un emú","Un casuario","Un kiwi","Un ornitorrinco macho","Un búfalo de agua","Un yak","Un bisonte","Un alce","Un reno","Un caribú","Un antílope","Una gacela","Un ñu","Un impala","Un kudú","Un órice","Una jirafa reticulada","Un okapi","Una cebra","Un asno salvaje","Un caballo salvaje","Un poni","Un burro catalán","Una mula","Un cerdo ibérico","Un jabalí europeo","Un hipopótamo pigmeo","Un rinoceronte blanco","Un elefante asiático","Un mamut","Un dientes de sable","Un tiranosaurio","Un velociraptor","Un triceratops","Un diplodocus","Un estegosaurio","Un pterodáctilo","Un dragón","Un unicornio","Un grifo","Un centauro","Una sirena","Un kraken","El monstruo del lago Ness","Bigfoot","El Yeti"],
+        "Comida y bebida": ["Un pintxo de tortilla","Una gilda","Un pintxo de txangurro","Un bacalao al pil-pil","Un marmitako","Un txakoli","Una sidra asturiana","Un culín de sidra","Un cachopo","Una fabada asturiana","Un pote gallego","Un lacón con grelos","Una empanada de bonito","Un pulpo á feira","Unos pimientos de Padrón","Un caldo gallego","Una queimada","Un orujo","Un licor café","Una tarta de Santiago","Unos sobaos pasiegos","Una quesada pasiega","Unas anchoas de Santoña","Un cocido montañés","Un lechazo asado","Un cochinillo segoviano","Unos judiones de La Granja","Un hornazo salmantino","Un farinato","Una morcilla de Burgos","Un queso de Burgos","Unas yemas de Santa Teresa","Un cochinillo","Un gazpacho manchego","Un pisto manchego","Unas migas manchegas","Un queso manchego curado","Unas berenjenas de Almagro","Un arroz a banda","Una fideuá","Un arroz negro","Una paella de marisco","Una paella mixta","Un all i pebre","Una horchata de chufa","Un fartón","Un turrón de Jijona","Un turrón de Alicante","Una coca de Sant Joan","Un panellets","Una crema catalana","Un mel i mató","Un fuet","Una butifarra","Un calçot con romesco","Un pa amb tomàquet","Una escalivada","Un suquet de peix","Una fideuá de Gandía","Un arròs amb crosta","Un gazpacho andaluz","Un salmorejo cordobés","Un flamenquín","Un rabo de toro","Un pescaíto frito","Unos boquerones en vinagre","Una tortillita de camarones","Un atún de almadraba","Un jamón de Jabugo","Una pringá","Un menudo gitano","Unas papas aliñás","Un cazón en adobo","Unas tortas de aceite","Un pionono","Un tocino de cielo","Unos pestiños","Unas flores de Semana Santa","Un migas extremeñas","Un jamón de Guijuelo","Una torta del Casar","Un queso de la Serena","Unas cerezas del Jerte","Un pimentón de la Vera","Un cordero a la brasa","Un ternasco de Aragón","Un jamón de Teruel","Unas borrajas","Un cardo con almendras","Un chilindrón de cordero","Unas migas aragonesas","Un crespillo","Un papaviejos","Unas rosquillas","Un bizcocho borracho","Unas natillas caseras","Un arroz con leche asturiano","Una leche frita","Unos canutillos de crema","Una torrija de leche","Un roscón de Reyes con nata","Un panettone","Un stollen","Un gingerbread","Un mince pie","Un pudding de Navidad","Un tronco de Navidad","Un turrón de chocolate","Un mazapán de Toledo","Unas almendras garrapiñadas","Unos huesos de santo","Unos buñuelos de viento","Una mona de Pascua","Un hornazo de Pascua","Una empanada de Semana Santa","Un potaje de vigilia","Un bacalao a la vizcaína","Un bacalao al ajoarriero","Unas kokotxas","Unas angulas","Unos percebes","Unas nécoras","Un centollo","Un bogavante","Una langosta","Unas gambas al ajillo","Unas cigalas","Unos langostinos cocidos","Unas ostras","Unas vieiras","Unas almejas a la marinera","Unos mejillones al vapor","Unos berberechos al limón","Unas navajas a la plancha","Unos chipirones en su tinta","Un calamar a la romana","Un pulpo a la brasa","Un rape a la marinera","Una merluza en salsa verde","Un besugo al horno","Una lubina a la sal","Una dorada a la espalda","Un rodaballo al horno","Un lenguado meunière","Un salmón a la plancha","Un atún encebollado","Un bonito con tomate","Un marmitako de bonito","Una ventresca de bonito","Unas anchoas en salazón","Un boquerón frito","Una sardina asada","Un espeto de sardinas","Un arroz caldoso","Un arroz con bogavante","Un arroz con conejo","Un arroz de verduras","Un risotto de setas","Un risotto de marisco","Una pasta al pesto","Unos ñoquis","Una lasaña","Unos canelones","Una pizza napolitana","Una pizza cuatro quesos","Una focaccia","Un calzone","Un tiramisú","Una panna cotta","Un cannoli","Un gelato","Un espresso","Un cappuccino","Un latte macchiato","Un cortado","Un café bombón","Un carajillo","Un café irlandés","Un chocolate a la taza","Un cacao con churros","Un té matcha","Un té chai","Una infusión de manzanilla","Un rooibos","Un zumo de piña","Un batido de plátano","Un smoothie verde","Una limonada casera","Una naranjada","Un granizado de limón","Un granizado de café","Una horchata de almendra","Una leche merengada","Un batido de chocolate","Un batido de vainilla","Un batido de fresas","Un milkshake","Un mojito sin alcohol","Una piña colada","Un daiquiri","Un margarita","Un gin-tonic","Un vermut rojo","Un vermut blanco","Un tinto de verano","Una clara con limón","Una caña bien tirada","Una cerveza artesana","Un vino blanco albariño","Un vino rosado","Un cava brut","Un champán","Un prosecco"],
+        "Deportes y juegos": ["El fútbol sala","El fútbol playa","El baloncesto 3x3","El baloncesto en silla de ruedas","El voleibol playa","El rugby a siete","El fútbol americano","El béisbol","El sóftbol","El hockey hierba","El hockey patines","El lacrosse","El críquet","El bádminton","El squash","El tenis de mesa","El pádel mixto","El pickleball","El golf en miniatura","El disc golf","El tiro al plato","El tiro olímpico","La arquería","La esgrima con florete","La esgrima con espada","La esgrima con sable","El taekwondo","El kárate","El judo","El aikido","El kung-fu","El boxeo tailandés","El kickboxing","Las artes marciales mixtas","La lucha libre","La lucha grecorromana","El sumo","El levantamiento de pesas","El powerlifting","El crossfit","La calistenia","El parkour","La escalada deportiva","La escalada en bloque","El alpinismo","El esquí alpino","El esquí de fondo","El esquí de travesía","El snowboard freestyle","El telemark","El patinaje de velocidad","El patinaje artístico en parejas","El curling","El bobsleigh","El skeleton","El luge","El salto de esquí","La combinada nórdica","El biatlón","El triatlón","El duatlón","El aquatlón","La natación sincronizada","Los saltos de trampolín","El waterpolo","El surf de remo","El kitesurf","El windsurf","La vela ligera","La vela oceánica","El remo olímpico","El piragüismo en eslalon","El rafting","El barranquismo","El espeleología","El buceo con botella","El buceo libre","La apnea","La pesca submarina","La pesca con mosca","La caza mayor","La caza menor","La cetrería","La hípica de salto","La doma clásica","El concurso completo","Las carreras de caballos","El polo","El rodeo","La tauromaquia","Los encierros de San Fermín","El arrastre de piedra","El levantamiento de piedra vasco","La sokatira","El corte de troncos","El lanzamiento de hacha","El lanzamiento de peso","El lanzamiento de disco","El lanzamiento de jabalina","El lanzamiento de martillo","El salto de altura","El salto con pértiga","El salto de longitud","El triple salto","Los 100 metros lisos","Los 200 metros","Los 400 metros","Los 800 metros","Los 1.500 metros","Los 5.000 metros","Los 10.000 metros","El maratón","La media maratón","La marcha atlética","Las carreras de obstáculos","Los relevos 4x100","El decatlón","El heptatlón","El pentatlón moderno","El ciclismo en pista","El ciclismo de montaña","El ciclocrós","El BMX","El trial","El motociclismo","El motocross","El enduro","El rally","La Fórmula 1","La Fórmula E","Las 24 Horas de Le Mans","El karting","El automovilismo","El skateboarding","El patinaje agresivo","El scooter freestyle","El breakdance","La gimnasia artística","La gimnasia rítmica","La gimnasia acrobática","El trampolín olímpico","El cheerleading","El ajedrez relámpago","El ajedrez a ciegas","Las damas","El go","El mahjong","El dominó cubano","El mus a cuatro","El tute","La brisca","El chinchón","El cinquillo","El siete y medio","El blackjack","La ruleta","Las tragaperras","El bingo","La primitiva","El euromillones","El cupón de la ONCE","El rasca y gana","El parchís","La oca","El monopoly","El cluedo","El risk","El catán","El carcassonne","El ticket to ride","El pandemic","El catan de cartas","El uno","El exploding kittens","El dobble","El jungle speed","El dixit","El código secreto","El wavelength","El trivial pursuit","El scattergories","El pictionary","El tabú","El party and co","El gestos","El juego de adivinar palabras","El quién es quién","El hundir la flota","El conecta cuatro","El tres en raya","El ahorcado","El crucigrama","El sudoku","El kakuro","El nonograma","El rompecabezas","El cubo de Rubik","El tangram","El ajedrez chino","El shogi","El backgammon","El mancala","El othello","El reversi"],
+        "Conceptos": ["La morriña","La saudade","El duende","El arte","La gracia","El salero","La retranca","La guasa","El cachondeo","La juerga","La fiesta","La verbena","La romería","La feria","El botellón","La resaca del domingo","El lunes de resaca","La cuesta de enero","La cuesta de septiembre","La vuelta al cole","La operación bikini","La operación salida","La operación retorno","El puente de diciembre","El puente de mayo","La semana santa","El carnaval","La noche de San Juan","La nochevieja","El día de Reyes","El amigo invisible","El sorteo de Navidad","La pedrea","El gordo de Navidad","El niño de San Ildefonso","Las uvas de nochevieja","Las campanadas","El brindis","El discurso de Navidad","La comida de empresa","La cena de empresa","El amigo invisible de la oficina","La cesta de Navidad","El aguinaldo","Los villancicos","El belén viviente","La cabalgata de Reyes","El roscón con sorpresa","La haba del roscón","El carbón dulce","La carta a los Reyes","El ratoncito Pérez","El hada de los dientes","Papá Noel","El Olentzero","Los Reyes Magos de Oriente","La estrella de Belén","El portal de Belén","La misa del gallo","La nochebuena","El día de Navidad","San Esteban","Los santos inocentes","La inocentada","El día de los enamorados","San Valentín","El día de la madre","El día del padre","El día del libro","Sant Jordi","La rosa y el libro","El día de la mujer","El día del orgullo","El día del medio ambiente","El día de la música","La noche de los museos","La feria del libro","La semana de la moda","El festival de cine","La alfombra roja","La gala de los Goya","La gala de los Óscar","El festival de Eurovisión","La canción del verano","El chiringuito de verano","La siesta de verano","El calor sofocante","La ola de calor","La gota fría","La dana","La tormenta de verano","El chaparrón","La lluvia de abril","El refrán de abril","La primavera la sangre altera","El otoño melancólico","El invierno crudo","La nieve en la ciudad","El muñeco de nieve","La guerra de bolas de nieve","El trineo","El chocolate caliente en invierno","La manta en el sofá","La peli de domingo por la tarde","El sofá, manta y peli","El maratón de series","El episodio piloto","El final de temporada","El cliffhanger","El spoiler","El cameo","El easter egg","El reboot","El remake","La precuela","La secuela","La trilogía","La saga","El universo cinematográfico","El multiverso","El viaje en el tiempo","La paradoja temporal","El efecto mariposa","La teoría del caos","El gato de Schrödinger","La relatividad","La gravedad","Los agujeros negros","La materia oscura","La energía oscura","El big bang","La evolución","La selección natural","El ADN","La clonación","La inteligencia artificial","El aprendizaje automático","El big data","La nube","El metaverso","La realidad virtual","La realidad aumentada","El blockchain","Las criptomonedas","El bitcoin","El NFT","El algoritmo","El filtro burbuja","La cámara de eco","Las fake news","El clickbait","El viral","El meme","El gif","El emoji","El sticker de WhatsApp","El audio de WhatsApp","El visto azul","El doble check","El modo avión","El wifi del vecino","La contraseña del wifi","El router parpadeante","La pantalla azul","El error 404","La actualización pendiente","La batería al uno por ciento","El cargador olvidado","El cable enredado","Los auriculares enredados","El bolsillo agujereado","La moneda perdida en el sofá","El mando de la tele perdido","Las llaves olvidadas","La puerta que se cierra sola","El ascensor que no llega","La escalera mecánica averiada","El metro en hora punta","El autobús que no pasa","El tren con retraso","El avión con turbulencias","El equipaje perdido","La maleta que no cierra","El souvenir inútil","La foto borrosa","El selfie con palo","La foto de grupo","El fotobomb","La sonrisa forzada","Los ojos cerrados en la foto","La foto del DNI","El carnet de conducir","La ITV","La multa de aparcamiento","La zona azul","El parquímetro","La grúa municipal","El atasco de la M-30","La ronda de circunvalación","El peaje","La gasolinera de autopista","El área de servicio","El bocadillo de la gasolinera","El café de máquina","La máquina expendedora","El tupper de la oficina","La fiambrera de la abuela","La receta de la abuela","El secreto de la abuela","La abuela que cocina para un regimiento","El abuelo que cuenta batallas","La sobremesa larga","La tertulia","El debate acalorado","La discusión de política en la mesa","El cuñado que lo sabe todo","El primo que se ha hecho rico","La tía que pregunta por el novio","La madre que pregunta si has comido","El padre que se duerme en el sofá","El hermano que roba la ropa","La hermana que tarda en el baño","El baño ocupado","La ducha fría","El agua que sale marrón","La caldera averiada","El vecino que hace ruido","El vecino que toca el piano","La comunidad de vecinos","La reunión de la comunidad","El presidente de la comunidad","El portero del edificio","El cartero que llama dos veces","El repartidor que no encuentra la casa","El paquete que llega cuando no estás","La devolución imposible","La garantía caducada","La letra pequeña","El contrato de permanencia","La oferta que caduca hoy","El descuento del cincuenta por ciento","Las rebajas de enero","El black friday","El cyber monday","La compra compulsiva","El carrito abandonado","La lista de deseos","El comparador de precios"],
+        "Música": ["La Macarena","Despacito","La Gasolina","Aserejé","La Bomba","El Baile del Gorila","La Barbacoa","El Chiringuito","La Raja de tu Falda","Corazón Partío","La Flaca","Entre dos aguas","Mediterráneo","Penélope","Lucía","Ojalá","Y nos dieron las diez","Contamíname","La Puerta de Alcalá","Enamorado de la moda juvenil","Chica de ayer","Cadillac solitario","Maneras de vivir","Escuela de calor","La chica de ayer","Devuélveme a mi chica","Escuela de calor","A quién le importa","Bailando","Ni tú ni nadie","Como una ola","Marinero de luces","Se nos rompió el amor","Mi gran noche","Escándalo","Yo soy aquel","La vida sigue igual","Eres tú","Libre","Un beso y una flor","América, América","El emigrante","La bien pagá","Ojos verdes","La zarzamora","Tatuaje","El relicario","Suspiros de España","El pasodoble","La jota aragonesa","La sardana","El aurresku","La muñeira","El fandango","La sevillana","La rumba catalana","El flamenco","El cante jondo","La guitarra española","El cajón flamenco","Las palmas","Las castañuelas","El taconeo","La bata de cola","El mantón de Manila","El abanico","La peineta","La mantilla","El traje de luces","El pasodoble taurino","La tuna","La rondalla","La charanga","La banda de música","La orquesta sinfónica","El director de orquesta","El violín","La viola","El violonchelo","El contrabajo","La flauta travesera","El clarinete","El oboe","El fagot","La trompeta","El trombón","La tuba","La trompa","El saxofón","El piano de cola","El piano vertical","El órgano de iglesia","El acordeón","La armónica","La gaita","La txalaparta","El tamboril","La dulzaina","El laúd","La bandurria","El ukelele","El banjo","La mandolina","La guitarra eléctrica","El bajo eléctrico","La batería","Los platillos","El bombo","La caja","Los timbales","El xilófono","La marimba","El triángulo","La pandereta","Las maracas","El güiro","La conga","El bongó","La tabla hindú","El sitar","El didyeridú","La kalimba","El arpa","La lira","El clavecín","El sintetizador","La caja de ritmos","El theremín","La voz de soprano","La voz de tenor","La voz de barítono","El coro góspel","La ópera","La zarzuela","El musical","El cabaret","El jazz","El blues","El rock and roll","El punk","El heavy metal","El rap","El hip hop","El reguetón","La salsa","La bachata","El merengue","La cumbia","El tango","La samba","La bossa nova","El fado","La chanson","El country","El folk","La música clásica","La música barroca","El canto gregoriano","La música electrónica","El techno","El house","El trance","El dubstep","El drum and bass","El lo-fi","La música indie","El pop","El k-pop","El j-pop","La música de cine","La banda sonora","El himno nacional","La marcha nupcial","El cumpleaños feliz","Los villancicos","La nana","La canción de cuna","La canción protesta","La canción de autor","El himno de un equipo de fútbol","La canción del verano","El estribillo pegadizo","El solo de guitarra","El bis","La ovación en pie","El concierto en un estadio","El festival de música","El karaoke","La ducha cantando","El tarareo","El silbido","El beatbox"],
+        "Ciudades y países": ["España","Portugal","Francia","Italia","Alemania","Reino Unido","Irlanda","Países Bajos","Bélgica","Luxemburgo","Suiza","Austria","Polonia","República Checa","Eslovaquia","Hungría","Rumanía","Bulgaria","Grecia","Croacia","Eslovenia","Serbia","Bosnia","Montenegro","Albania","Macedonia del Norte","Lituania","Letonia","Estonia","Finlandia","Suecia","Noruega","Dinamarca","Islandia","Malta","Chipre","Turquía","Rusia","Ucrania","Bielorrusia","Moldavia","Georgia","Armenia","Azerbaiyán","Marruecos","Argelia","Túnez","Libia","Egipto","Sudán","Etiopía","Kenia","Tanzania","Uganda","Ruanda","Angola","Mozambique","Madagascar","Sudáfrica","Namibia","Botsuana","Zimbabue","Zambia","Nigeria","Ghana","Costa de Marfil","Senegal","Mali","Níger","Chad","Camerún","Gabón","Congo","Somalia","Eritrea","Yibuti","Arabia Saudí","Yemen","Omán","Emiratos Árabes","Catar","Baréin","Kuwait","Irak","Irán","Afganistán","Pakistán","India","Nepal","Bután","Bangladés","Sri Lanka","Maldivas","Myanmar","Tailandia","Laos","Vietnam","Camboya","Malasia","Singapur","Indonesia","Filipinas","Brunéi","Timor Oriental","China","Mongolia","Corea del Norte","Corea del Sur","Japón","Taiwán","Australia","Nueva Zelanda","Fiyi","Papúa Nueva Guinea","Samoa","Tonga","Vanuatu","Islas Salomón","Estados Unidos","Canadá","México","Guatemala","Belice","Honduras","El Salvador","Nicaragua","Costa Rica","Panamá","Cuba","Jamaica","Haití","República Dominicana","Puerto Rico","Bahamas","Barbados","Trinidad y Tobago","Colombia","Venezuela","Ecuador","Perú","Brasil","Bolivia","Paraguay","Chile","Argentina","Uruguay","Guyana","Surinam","Guayana Francesa","Antártida","Groenlandia","Islas Feroe","Gibraltar","Andorra","Mónaco","Liechtenstein","San Marino","Ciudad del Vaticano","Kosovo","Chipre del Norte","Sáhara Occidental","Palestina","Israel","Líbano","Siria","Jordania"],
+        "Acciones": ["Cepillarse los dientes","Lavarse las manos","Ducharse","Peinarse","Maquillarse","Afeitarse","Cortarse las uñas","Vestirse","Desvestirse","Atarse los cordones","Ponerse los zapatos","Quitarse el abrigo","Ponerse el pijama","Hacer la cama","Dormir la siesta","Despertarse con alarma","Estirarse al despertar","Bostezar","Estornudar","Toser","Sonarse la nariz","Rascarse la espalda","Hacer cosquillas","Reírse a carcajadas","Llorar de risa","Llorar de pena","Enfadarse","Hacer un puchero","Guiñar un ojo","Sacar la lengua","Hacer muecas","Imitar a un mono","Imitar a un gato","Imitar a un perro","Imitar a una gallina","Imitar a un león","Caminar como un pingüino","Saltar como una rana","Arrastrarse como una serpiente","Volar como un pájaro","Nadar como un pez","Correr como un guepardo","Caminar a cámara lenta","Caminar marcha atrás","Andar de puntillas","Andar con tacones","Andar con zancos","Saltar a la comba","Saltar en una cama elástica","Hacer el pino","Hacer una voltereta","Hacer la rueda","Hacer malabares","Hacer equilibrios","Caminar por la cuerda floja","Montar en bicicleta","Montar a caballo","Montar en moto","Conducir un coche","Aparcar en batería","Hacer un adelantamiento","Tocar el claxon","Poner el intermitente","Cambiar una rueda","Echar gasolina","Lavar el coche","Limpiar los cristales","Barrer el suelo","Fregar el suelo","Pasar la aspiradora","Limpiar el polvo","Hacer la colada","Tender la ropa","Planchar una camisa","Doblar la ropa","Coser un botón","Tejer una bufanda","Hacer ganchillo","Bordar","Pintar una pared","Colgar un cuadro","Montar un mueble de Ikea","Atornillar un tornillo","Clavar un clavo","Serrar una tabla","Taladrar una pared","Cambiar una bombilla","Desatascar un desagüe","Arreglar un grifo que gotea","Cocinar una tortilla","Freír un huevo","Hacer una ensalada","Pelar patatas","Picar cebolla llorando","Amasar pan","Hornear un bizcocho","Decorar una tarta","Batir huevos","Montar nata","Exprimir naranjas","Hacer café","Servir una caña","Descorchar una botella","Brindar","Comer espaguetis","Comer con palillos","Comer una hamburguesa","Morder una manzana","Pelar un plátano","Comer palomitas en el cine","Beber con pajita","Sorber una sopa caliente","Soplar una vela","Pedir un deseo","Cantar cumpleaños feliz","Soplar las velas","Abrir un regalo","Envolver un regalo","Escribir una carta","Enviar un mensaje","Hacer una videollamada","Hacer un selfie","Posar para una foto","Grabar un vídeo","Ver la televisión","Cambiar de canal","Jugar a videojuegos","Jugar al ajedrez","Barajar cartas","Repartir cartas","Lanzar un dado","Mover una ficha","Resolver un cubo de Rubik","Hacer un puzle","Leer un libro","Pasar páginas","Subrayar un texto","Tomar apuntes","Estudiar para un examen","Hacer trampas en un examen","Levantar la mano en clase","Escribir en la pizarra","Borrar la pizarra","Tocar la guitarra","Tocar el piano","Tocar la batería","Tocar el violín","Cantar en la ducha","Bailar salsa","Bailar tango","Bailar ballet","Bailar breakdance","Hacer yoga","Meditar","Hacer pilates","Levantar pesas","Hacer flexiones","Hacer abdominales","Correr un maratón","Nadar a crol","Nadar a braza","Bucear","Hacer surf","Esquiar","Patinar sobre hielo","Jugar al fútbol","Marcar un gol","Celebrar un gol","Parar un penalti","Lanzar un tiro libre","Encestar un triple","Hacer un mate","Sacar de banda","Pitar un árbitro","Sacar tarjeta roja","Jugar al tenis","Sacar un ace","Jugar al pádel","Jugar al golf","Hacer un hoyo en uno","Pescar","Cazar mariposas","Plantar un árbol","Regar las plantas","Podar un seto","Cortar el césped","Pasear al perro","Dar de comer al gato","Limpiar la pecera","Montar a camello","Dar de comer a las palomas","Observar pájaros con prismáticos","Mirar las estrellas con telescopio","Hacer una hoguera","Asar nubes de azúcar","Montar una tienda de campaña","Hacer una mochila","Subir una montaña","Bajar en tirolina","Saltar en paracaídas","Hacer puenting","Remar en una canoa","Navegar a vela","Volar en globo","Pilotar un avión","Ser azafata","Pasar el control de seguridad","Esperar en la cola","Hacer la compra","Empujar un carrito","Pagar en caja","Probarse ropa en un probador","Elegir zapatos","Pedir un café para llevar","Pedir la cuenta","Dejar propina","Reservar una mesa","Leer el menú","Probar un vino","Oler un perfume","Probarse unas gafas de sol","Cortarse el pelo","Hacerse la manicura","Ir al dentista","Ir al médico","Tomarse la tensión","Ponerse una vacuna","Hacer una radiografía","Escayolar un brazo","Andar con muletas","Empujar una silla de ruedas","Cuidar a un bebé","Cambiar un pañal","Dar el biberón","Mecer a un bebé","Contar un cuento","Jugar al escondite","Jugar al pilla-pilla","Saltar a la rayuela","Tirar de la cuerda","Hacer una guerra de almohadas","Hacer un muñeco de nieve","Tirar bolas de nieve","Patinar en un lago helado","Hacer ángeles en la nieve","Tomar el sol","Ponerse crema solar","Nadar en la piscina","Tirarse de cabeza","Hacer el muerto en el agua","Jugar a las palas en la playa","Hacer un castillo de arena","Enterrar a alguien en la arena","Buscar conchas","Volar una cometa","Hacer pompas de jabón","Inflar un globo","Explotar un globo","Hacer globoflexia","Hacer un truco de magia","Sacar un conejo de la chistera","Hipnotizar a alguien","Leer la mente","Adivinar el futuro","Echar las cartas del tarot"],
+        "Frases y refranes": ["A quien madruga, Dios le ayuda","No por mucho madrugar amanece más temprano","Más vale tarde que nunca","Más vale prevenir que curar","En casa de herrero, cuchillo de palo","A caballo regalado no le mires el diente","Ojos que no ven, corazón que no siente","Perro ladrador, poco mordedor","No hay mal que por bien no venga","A mal tiempo, buena cara","Después de la tormenta viene la calma","En abril, aguas mil","Hasta el cuarenta de mayo no te quites el sayo","Año de nieves, año de bienes","El que siembra vientos recoge tempestades","Quien a buen árbol se arrima, buena sombra le cobija","Dime con quién andas y te diré quién eres","Cría cuervos y te sacarán los ojos","A palabras necias, oídos sordos","No hay peor ciego que el que no quiere ver","La curiosidad mató al gato","La avaricia rompe el saco","El que mucho abarca, poco aprieta","Más vale pájaro en mano que ciento volando","A buen entendedor, pocas palabras bastan","En boca cerrada no entran moscas","El silencio es oro","Hablar por los codos","Estar en las nubes","Tener la cabeza en otra parte","Estar hecho un flan","Estar como un tren","Estar hecho polvo","Estar en la luna","Estar en Babia","Estar pez en algo","Ser un lince","Ser un zorro","Ser un gallina","Ser un burro","Ser un cerdo","Ser un rata","Ser un buitre","Ser un tiburón","Ser un pez gordo","Ser un don nadie","Ser un cero a la izquierda","Ser un manitas","Ser un desastre","Ser un crack","Ser un máquina","Ser un fiera","Estar forrado","Estar pelado","Estar sin blanca","Costar un ojo de la cara","Costar un riñón","Ser pan comido","Ser coser y cantar","Estar chupado","Ser un hueso duro de roer","Estar en un aprieto","Estar entre la espada y la pared","Estar con el agua al cuello","Ahogarse en un vaso de agua","Hacer una montaña de un grano de arena","Buscarle tres pies al gato","Dar en el clavo","Dar en la diana","Meter la pata","Meter la gamba","Pisar un charco","Salir por la tangente","Irse por las ramas","Andarse con rodeos","No tener pelos en la lengua","Hablar claro","Poner las cartas sobre la mesa","Enseñar las cartas","Guardarse un as en la manga","Jugar con fuego","Echar leña al fuego","Apagar un incendio","Echar agua al vino","Tirar la toalla","Colgar las botas","Colgar los guantes","Dejarlo estar","Pasar página","Borrar y cuenta nueva","Empezar de cero","Volver a empezar","Dar la vuelta a la tortilla","Cambiar de chaqueta","Cambiar de tercio","Dar un giro de 180 grados","Estar en su salsa","Estar como pez en el agua","Estar como en casa","Sentirse como un rey","Vivir como un marajá","Vivir a cuerpo de rey","Dormir como un tronco","Dormir como un lirón","Dormir a pierna suelta","Quedarse frito","Quedarse sopa","Echar una cabezada","Echarse una siesta","Despertarse con el pie izquierdo","Levantarse con el pie derecho","Tener un día de perros","Tener un día redondo","Salir redondo","Salir rana","Salir el tiro por la culata","Meter un gol por la escuadra","Marcar un golazo","Estar fuera de juego","Pedir la hora","Jugar en otra liga","Estar en primera división","Bajar a segunda","Subir como la espuma","Caer en picado","Estar en la cresta de la ola","Estar en la cima","Tocar techo","Tocar fondo","Estar por los suelos","Estar de capa caída","Estar de bajón","Estar de subidón","Estar eufórico","Estar en una nube","Estar en el séptimo cielo","Tocar el cielo con las manos","Bajar de la nube","Volver a la realidad","Poner los pies en la tierra","Tener los pies en el suelo","Andar con pies de plomo","Ir con pies de plomo","Pisar fuerte","Dejar huella","Hacer historia","Pasar a la historia","Quedar en el olvido","Caer en el olvido","Ser agua pasada","Ser historia antigua","Estar pasado de moda","Estar a la última","Estar en el candelero","Estar en boca de todos","Dar que hablar","Dar la nota","Dar la campanada","Dar el cante","Dar el pego","Dar gato por liebre","Vender humo","Vender la moto","Contar milongas","Contar cuentos chinos","Tomar el pelo","Tomar por tonto","Hacer la vista gorda","Hacer oídos sordos","Hacer la pelota","Hacer la rosca","Dorarla píldora","Endulzar la píldora","Tragar sapos","Tragar quina","Morder el polvo","Comerse el marrón","Comerse un marrón","Pagar el pato","Pagar los platos rotos","Cargar con el muerto","Echarse la culpa","Echar balones fuera","Pasar la pelota","Pasar el muerto","Lavarse las manos","Tirar la piedra y esconder la mano","Tirar piedras contra su propio tejado","Escupir al cielo","Darse un tiro en el pie","Cavar su propia tumba","Cavar su propia fosa","Ponerse la soga al cuello","Estar con la soga al cuello","Salvarse por los pelos","Salvarse por la campana","Llegar por los pelos","Llegar justo a tiempo","Llegar tarde y mal","Llegar como agua de mayo","Venir como anillo al dedo","Quedar como un guante","Quedar como un tiro","Quedar de lujo","Quedar de cine","Quedar de película","Ser de película","Ser de cine","Ser de otro planeta","Ser de otro mundo","Ser un extraterrestre","Estar en otro planeta","Vivir en otro mundo","Vivir en una burbuja","Vivir en las nubes","Bajar a la tierra"],
+        "Naturaleza y clima": ["Un amanecer","Un atardecer","Una puesta de sol","Una salida del sol","La luna llena","La luna nueva","Un eclipse de sol","Un eclipse de luna","Una estrella fugaz","Una lluvia de estrellas","La Vía Láctea","Una constelación","El cometa Halley","Un meteorito","Un asteroide","Un agujero negro","Una supernova","Una galaxia","El sistema solar","El planeta Tierra","El planeta Marte","El planeta Júpiter","El planeta Saturno","Los anillos de Saturno","El planeta Venus","El planeta Mercurio","El planeta Neptuno","El planeta Urano","Plutón","El Sol","La Luna","Una aurora boreal","Un arcoíris","Un doble arcoíris","Una tormenta eléctrica","Un rayo","Un trueno","Un relámpago","Un aguacero","Un chaparrón","Una llovizna","El sirimiri","La niebla","La bruma","La escarcha","La helada","El granizo","La nieve","Un copo de nieve","Un muñeco de nieve","Un iglú","Un glaciar","Un iceberg","Una avalancha","Un alud","Un terremoto","Un temblor de tierra","Un tsunami","Un maremoto","Una erupción volcánica","La lava","Un géiser","Una fuente termal","Un géiser en Islandia","Un desierto de arena","Un oasis","Una duna","Una tormenta de arena","Un tornado","Un huracán","Un ciclón","Un tifón","Un monzón","Una ola gigante","Una marea alta","Una marea baja","La resaca del mar","La espuma del mar","Una concha marina","Una caracola","Un coral rojo","Un arrecife de coral","Una pradera","Un campo de trigo","Un campo de girasoles","Un campo de lavanda","Un viñedo","Un olivar","Un naranjal","Un limonero","Un manzano","Un peral","Un cerezo en flor","Un almendro en flor","Un bosque de pinos","Un hayedo","Un robledal","Un castañar","Un eucaliptal","Una selva tropical","Una jungla","Un manglar","Un pantano","Una marisma","Una laguna","Un lago","Un embalse","Un río","Un arroyo","Una cascada","Un salto de agua","Un manantial","Una fuente","Un pozo","Una cueva","Una gruta","Una sima","Un cañón","Un desfiladero","Un acantilado","Una cala","Una bahía","Un golfo","Una península","Un cabo","Un istmo","Una isla volcánica","Un archipiélago","Un atolón","Una montaña nevada","Un pico","Una cordillera","Un valle","Una meseta","Una llanura","Una estepa","Una sabana","Una tundra","Un bosque boreal","La taiga","El permafrost","Un volcán dormido","Un cráter","Una caldera volcánica","Un géiser","Una fumarola","Un campo de géiseres","Un parque nacional","Una reserva natural","Un jardín botánico","Un invernadero","Un huerto urbano","Un jardín zen","Un bonsái","Una flor de loto","Una rosa","Un tulipán","Un girasol","Una margarita","Un clavel","Una orquídea","Un lirio","Una azucena","Un narciso","Un jacinto","Una violeta","Un pensamiento","Una petunia","Un geranio","Una hortensia","Una camelia","Una azalea","Un rododendro","Una buganvilla","Un jazmín","Una madreselva","Una hiedra","Un cactus","Una suculenta","Un aloe vera","Un bambú","Una palmera","Un cocotero","Un platanero","Un banano","Un aguacate","Un mango","Una piña tropical","Un kiwi","Una fresa","Una frambuesa","Un arándano","Una mora","Una cereza","Una ciruela","Un melocotón","Un albaricoque","Una nectarina","Una pera","Una manzana","Un plátano","Una naranja","Un limón","Una lima","Un pomelo","Una mandarina","Una sandía","Un melón","Un higo","Un dátil","Una uva","Una aceituna","Una almendra","Una nuez","Una avellana","Un pistacho","Un anacardo","Un cacahuete","Una castaña","Una bellota","Un piñón","Una seta","Un champiñón","Una trufa","Un boletus","Una amanita","Un níscalo","Un rebozuelo"]
+      };
+      Object.keys(EXTRA_BANKS).forEach(function (cat) {
+        var seen = {};
+        BANKS[cat] = (BANKS[cat] || []).concat(EXTRA_BANKS[cat]).filter(function (t) {
+          var key = t.toLowerCase();
+          if (seen[key]) return false;
+          seen[key] = true;
+          return true;
+        });
+      });
+
+      /* Generador infinito: combina piezas para crear cartas nuevas */
+      var GEN = {
+        quien: ["Un pirata","Una abuela","Un robot","Un vampiro","Una sirena","Un astronauta","Un detective","Una bruja","Un superhéroe","Un dinosaurio","Una princesa","Un fantasma","Un cocinero","Una estrella del rock","Un bebé","Un gato callejero","Un mago","Una exploradora","Un vikingo","Un payaso","Una bailarina","Un monje","Una espía","Un granjero","Una reina","Un samurái","Una momia","Un extraterrestre","Una foca","Un pulpo"],
+        accion: ["bailando salsa","haciendo yoga","pescando en un charco","montando en bici","jugando al fútbol","haciendo una tarta","tocando la guitarra","nadando a crol","esquiando","haciendo malabares","pintando un cuadro","cantando ópera","haciendo surf","montando a caballo","haciendo la compra","durmiendo la siesta","haciendo una videollamada","jugando al ajedrez","haciendo una barbacoa","buscando un tesoro","haciendo puenting","tocando el violín","haciendo una foto","leyendo el periódico","haciendo la declaración de la renta"],
+        donde: ["en la playa","en la Luna","en un castillo","en el desierto","en un avión","en la selva","en un iglú","en el circo","en una biblioteca","en un volcán","en el fondo del mar","en un tren de noche","en la oficina","en un mercado","en una boda","en el gimnasio","en un ascensor","en la época de los dinosaurios","en el futuro","en un museo"],
+        peliA: ["La venganza de","El último","La increíble historia de","Misión:","El secreto de","La noche de","El regreso de","La maldición de","Las aventuras de","El gran robo de"],
+        peliB: ["los calcetines perdidos","la abuela guerrera","un gato con botas de agua","los piratas del barrio","la nevera vacía","el cartero","los vecinos del quinto","una planta carnívora","el último unicornio","la tortuga velocista","el fontanero","las croquetas de la abuela","un loro que no calla","el mando de la tele","los deberes de mates"],
+        miedoA: ["Miedo a","Obsesión con","Adicción a","Amor incondicional por","Manía a","Alergia a","Fobia a"],
+        miedoB: ["los lunes","las alturas","los payasos","el silencio","los selfies","llegar tarde","el picante","los madrugones","las arañas","los ascensores","quedarse sin batería","los grupos de WhatsApp","las reuniones a primera hora","el dentista","las películas de miedo"]
+      };
+
+      /* Más piezas para el generador: cada pieza nueva multiplica las cartas */
+      GEN.quien = GEN.quien.concat(["Un zombie","Una momia despistada","Un caballero medieval","Una pirata","Un gladiador","Una gladiadora","Un faraón","Una faraona","Un emperador romano","Una emperatriz","Un rey mago","Una reina de corazones","Un bufón de la corte","Una juglaresa","Un trovador","Una vikinga","Un samurái retirado","Una ninja","Un karateka","Una judoka","Un boxeador","Una luchadora de sumo","Un forzudo de circo","Una trapecista","Un equilibrista","Una contorsionista","Un domador de leones","Una domadora de pulgas","Un hipnotizador","Una adivina","Un quiromántico","Una bruja buena","Un hada madrina","Una sirenita","Un tritón","Una ninfa","Un fauno","Una elfa","Un enano minero","Una hobbit","Un orco","Una troll","Un gigante","Una giganta","Un cíclope","Una medusa","Un minotauro","Una esfinge","Un centauro","Una arpía","Un grifo","Una quimera","Un dragón bebé","Una dragona","Un unicornio","Un pegaso","Un fénix","Un kraken bebé","Una ballena cantante","Un tiburón vegetariano","Una medusa luminosa","Un caballito de mar","Una tortuga centenaria","Un caracol velocista","Una hormiga reina","Un escarabajo pelotero","Una mariquita","Un saltamontes","Una libélula","Un murciélago","Una lechuza","Un búho sabio","Un loro parlanchín","Un pingüino emperador","Una foca equilibrista","Un oso polar","Una osa panda","Un koala dormilón","Un canguro boxeador","Un ornitorrinco","Una llama escupidora","Un camello sediento","Una jirafa curiosa","Un elefante trompetista","Un rinoceronte miope","Un hipopótamo bailarín","Un cocodrilo dentista","Una serpiente hipnotizadora","Un camaleón indeciso","Una rana cantante","Un sapo príncipe","Un gato con botas","Una gata siamesa","Un perro salchicha","Una perra policía","Un caballo de carreras","Una yegua blanca","Un burro cantante","Una cabra montesa","Un cerdo volador","Una vaca lechera","Un toro bravo","Una oveja negra","Un gallo madrugador","Una gallina clueca","Un pato de goma","Un cisne negro","Un flamenco rosa","Un pavo real vanidoso","Una abuela motera","Un abuelo rapero","Una vecina cotilla","Un vecino ruidoso","Una portera chismosa","Un cartero despistado","Una repartidora en bici","Un fontanero manitas","Una electricista chispas","Un carpintero manitas","Una pintora de brocha gorda","Un jardinero zen","Una florista enamorada","Un panadero madrugador","Una pastelera perfeccionista","Un carnicero vegano","Una pescadera cantante","Un frutero bromista","Una cajera rápida","Un reponedor nocturno","Una vigilante de museo","Un guía turístico perdido","Una azafata sonriente","Un piloto dormido","Una capitana de barco","Un marinero mareado","Una pescadora de altura","Un buzo despistado","Una socorrista vigilante","Un monitor de esquí","Una instructora de surf","Un profesor despistado","Una profesora de mates","Un director de colegio","Una bibliotecaria sigilosa","Un estudiante empollón","Una estudiante Erasmus","Un becario ilusionado","Una jefa exigente","Un oficinista dormido","Una teleoperadora paciente","Un comercial insistente","Una influencer en directo","Un youtuber cocinando","Una streamer jugando","Un gamer profesional","Una programadora nocturna","Un diseñador perfeccionista","Una fotógrafa de bodas","Un paparazzi escondido","Una reportera en directo","Un presentador del tiempo","Una comentarista deportiva","Un árbitro ciego","Una entrenadora motivadora","Un futbolista lesionado","Una tenista campeona","Un golfista paciente","Una nadadora olímpica","Un ciclista escapado","Una escaladora valiente","Un paracaidista novato","Una piloto de rally","Un conductor de autobús","Una taxista nocturna","Un camionero cantarín","Una conductora de tranvía","Un maquinista puntual","Una revisora simpática","Un policía de tráfico","Una bombera valiente","Un médico de urgencias","Una enfermera paciente","Un dentista sádico","Una veterinaria cariñosa","Un farmacéutico despistado","Una psicóloga escuchando","Un abogado defensor","Una jueza severa","Un notario meticuloso","Una detective privada","Un espía encubierto","Una agente secreta","Un soldado raso","Una generala","Un marinero de agua dulce","Una astronauta en órbita","Un científico loco","Una inventora genial","Un alquimista","Una astróloga","Un mago de cumpleaños","Una maga escapista","Un payaso triste","Una mimo callejera","Una estatua viviente","Una cantante de ópera","Un tenor enamorado","Una bailarina de ballet","Un bailarín de flamenco","Una cantaora","Un guitarrista flamenco","Una pianista virtuosa","Un violinista callejero","Una directora de orquesta","Un DJ en una boda","Una rapera improvisando","Un cantante de karaoke"]);
+      GEN.accion = GEN.accion.concat(["bailando tango","bailando flamenco","bailando breakdance","haciendo ballet","haciendo claqué","cantando en la ducha","cantando karaoke","tocando el piano","tocando la batería","tocando el saxofón","tocando la trompeta","tocando el acordeón","tocando la gaita","haciendo beatbox","rapeando","improvisando poesía","contando chistes","haciendo magia","haciendo globoflexia","haciendo pompas de jabón","volando una cometa","haciendo un castillo de arena","buscando conchas","pescando con red","cazando mariposas","observando pájaros","mirando las estrellas","haciendo una hoguera","asando nubes","montando una tienda","haciendo senderismo","escalando una montaña","bajando en tirolina","saltando en paracaídas","haciendo puenting","remando en canoa","navegando a vela","volando en globo","pilotando un avión","conduciendo un autobús","aparcando en batería","cambiando una rueda","echando gasolina","lavando el coche","limpiando cristales","barriendo la calle","fregando el suelo","pasando la aspiradora","tendiendo la ropa","planchando camisas","cosiendo un botón","tejiendo una bufanda","haciendo ganchillo","pintando una valla","colgando un cuadro","montando un mueble","atornillando tornillos","clavando clavos","serrando madera","taladrando una pared","cambiando una bombilla","desatascando un desagüe","cocinando una paella","friendo huevos","haciendo una ensalada","pelando patatas","picando cebolla","amasando pan","horneando un bizcocho","decorando una tarta","batiendo huevos","montando nata","exprimiendo naranjas","haciendo café","sirviendo cañas","descorchando botellas","brindando","comiendo espaguetis","comiendo con palillos","mordiendo una manzana","pelando un plátano","soplando velas","abriendo regalos","envolviendo regalos","escribiendo una carta","haciendo una videollamada","haciendo un selfie","posando para fotos","grabando un vídeo","jugando a videojuegos","barajando cartas","lanzando dados","resolviendo un cubo de Rubik","haciendo un puzle","leyendo un libro","tomando apuntes","estudiando para un examen","escribiendo en la pizarra","haciendo yoga","meditando","haciendo pilates","levantando pesas","haciendo flexiones","corriendo un maratón","nadando a braza","buceando","patinando sobre hielo","jugando al tenis","jugando al pádel","jugando al golf","plantando un árbol","regando plantas","podando un seto","cortando el césped","paseando al perro","dando de comer al gato","limpiando una pecera","montando en camello","dando de comer a palomas","esperando en una cola","haciendo la compra","empujando un carrito","pagando en caja","probándose ropa","pidiendo un café","pidiendo la cuenta","leyendo el menú","oliendo perfumes","probándose gafas de sol","cortándose el pelo","haciéndose la manicura","yendo al dentista","tomándose la tensión","poniéndose una vacuna","andando con muletas","cuidando a un bebé","cambiando un pañal","dando el biberón","contando un cuento","jugando al escondite","jugando al pilla-pilla","saltando a la rayuela","tirando de la cuerda","haciendo una guerra de almohadas","haciendo un muñeco de nieve","tirando bolas de nieve","tomando el sol","poniéndose crema solar","tirándose de cabeza a la piscina","haciendo el muerto en el agua","jugando a las palas","enterrando a alguien en la arena","inflando un globo","explotando globos","leyendo la mente","echando las cartas del tarot","hipnotizando a alguien","haciendo de estatua","imitando a un mono","caminando como un pingüino","saltando como una rana","volando como un pájaro","nadando como un pez","corriendo a cámara lenta","andando de puntillas","andando con tacones","saltando en una cama elástica","haciendo el pino","haciendo una voltereta","haciendo equilibrios","caminando por la cuerda floja","montando en moto","tocando el claxon","poniendo el intermitente","haciendo la cama","despertándose con alarma","estirándose","bostezando","estornudando","sonándose la nariz","rascándose la espalda","haciendo cosquillas","riéndose a carcajadas","haciendo un puchero","guiñando un ojo","sacando la lengua","haciendo muecas"]);
+      GEN.donde = GEN.donde.concat(["en una isla desierta","en un barco pirata","en un submarino","en una estación espacial","en Marte","en una cueva","en un laberinto","en un palacio","en una cabaña","en un faro","en una torre","en un puente colgante","en una noria","en una montaña rusa","en un parque de atracciones","en un zoo","en un acuario","en un invernadero","en un jardín botánico","en una bodega","en un viñedo","en un olivar","en un campo de girasoles","en un campo de lavanda","en la nieve","en un glaciar","en un fiordo","en una cascada","en un lago","en un río","en una marisma","en un pantano","en una selva","en una jungla","en un oasis","en una duna","en un cañón","en un acantilado","en una cala escondida","en un puerto pesquero","en un mercado medieval","en una plaza mayor","en un casco antiguo","en una catedral","en un monasterio","en una ermita","en un dolmen","en una cueva prehistórica","en un teatro","en un cine","en un concierto","en un festival","en una discoteca","en un karaoke","en una boda","en un cumpleaños","en una comunión","en un bautizo","en una graduación","en una oficina","en una reunión","en un coworking","en una fábrica","en un almacén","en un taller","en una peluquería","en una barbería","en un spa","en una sauna","en un gimnasio","en una piscina","en una pista de tenis","en un campo de fútbol","en un estadio","en una pista de hielo","en una estación de esquí","en un refugio de montaña","en un camping","en una caravana","en un tren de alta velocidad","en un metro abarrotado","en un autobús nocturno","en un taxi","en un helicóptero","en un globo aerostático","en una alfombra mágica","en una máquina del tiempo","en el pasado","en el futuro","en un sueño","en una pesadilla","en un cuento de hadas","en un videojuego","en una película","en un anuncio de televisión","en un programa de cocina","en un concurso de televisión","en una gala de premios","en una alfombra roja","en un desfile de moda","en una subasta","en un casino","en una biblioteca silenciosa","en un archivo","en un laboratorio","en un hospital","en una farmacia","en una comisaría","en un juzgado","en una cárcel de película","en un banco","en una joyería","en una pastelería","en una panadería","en una carnicería","en una pescadería","en una frutería","en una floristería","en una librería","en una juguetería","en una tienda de disfraces","en un mercadillo","en un rastro","en una feria","en una verbena","en una romería","en unos sanfermines","en una tomatina","en una mascletà","en una falla","en un carnaval","en una cabalgata"]);
+      GEN.peliA = GEN.peliA.concat(["El misterio de","La leyenda de","El tesoro de","La isla de","El planeta de","La ciudad de","El reino de","La guerra de","La batalla de","El viaje de","La aventura de","El club de","La banda de","La pandilla de","El equipo de","La familia de","El vecino de","La vecina de","El primo de","La tía de","El abuelo de","La abuela de","El gato de","El perro de","La casa de","El castillo de","La torre de","El puente de","La puerta de","La llave de","El mapa de","El diario de","Las cartas de","El secreto mejor guardado de","La última cena de","El primer beso de","La boda de","El divorcio de","La herencia de","El testamento de"]);
+      GEN.peliB = GEN.peliB.concat(["los calcetines desparejados","la lavadora que baila","el vecino del tercero","la portera cotilla","el cartero enamorado","la abuela motera","el abuelo rapero","la prima de Cuenca","el primo de Zumosol","la tía que pregunta","el cuñado que lo sabe todo","la suegra que opina","el jefe que no escucha","la becaria que lo arregla todo","el informático que reinicia","la diseñadora perfeccionista","el fotógrafo sin batería","la influencer sin wifi","el youtuber sin suscriptores","la streamer sin viewers","el gamer sin mando","la programadora sin café","el cocinero sin sal","la pastelera sin azúcar","el panadero sin levadura","la carnicera vegana","el pescadero sin pescado","la frutera bromista","el florista enamorado","la jardinera zen","el fontanero sin llave inglesa","la electricista sin luz","el carpintero sin clavos","la pintora sin brocha","el albañil sin cemento","la arquitecta sin planos","el ingeniero sin calculadora","la abogada sin argumentos","el juez sin martillo","la detective sin lupa","el espía sin disfraz","la agente sin misión","el astronauta sin nave","la científica sin laboratorio","el mago sin chistera","la bruja sin escoba","el vampiro vegetariano","la momia despistada","el fantasma tímido","la sirena sin voz","el pirata sin barco","la pirata sin mapa","el vikingo sin casco","la samurái sin katana","el ninja ruidoso","la princesa sin corona","el príncipe sin reino","la reina sin trono","el rey sin castillo","la dragona sin fuego","el unicornio sin cuerno","la hada sin varita","el duende travieso","la elfa arquera","el enano minero","la hobbit cocinera","el orco poeta","la troll bailarina","el gigante bonachón","la giganta tímida","el cíclope miope","la medusa peluquera","el minotauro vegetariano","la esfinge que pregunta","el centauro cartero","la arpía cantante","el grifo mensajero","la quimera indecisa"]);
+      GEN.miedoA = GEN.miedoA.concat(["Pasión por","Debilidad por","Capricho de","Antojo de","Ganas de","Sueño de","Pesadilla con","Vergüenza de","Orgullo de","Envidia de","Celos de","Rabia contra","Amor-odio por","Relación complicada con","Guerra declarada a","Paz firmada con","Tregua con","Pacto con","Alianza con","Rivalidad con"]);
+      GEN.miedoB = GEN.miedoB.concat(["el grupo de padres","los audios largos","las videollamadas sorpresa","el correo sin responder","la bandeja de entrada","las notificaciones","el modo no molestar","la batería baja","el cargador prestado","el wifi del vecino","la contraseña olvidada","la actualización del móvil","la pantalla rota","los auriculares enredados","el cable pelado","la impresora que no imprime","el papel atascado","la tinta agotada","el escáner rebelde","la fotocopiadora","el aire acondicionado","la calefacción central","la ventana que no cierra","la puerta que chirría","el grifo que gotea","la cisterna que suena","el vecino que taladra","la obra de al lado","el camión de la basura","la sirena de la ambulancia","el despertador","la alarma del coche","el perro del vecino","el gato que maúlla","las palomas de la plaza","las gaviotas de la playa","los mosquitos de verano","las avispas del picnic","las hormigas de la cocina","las cucarachas","los ratones","las arañas del techo","las telarañas","el polvo acumulado","la ropa sin planchar","la colada sin tender","los platos sin fregar","la nevera vacía","la despensa sin galletas","el café sin azúcar","la leche cortada","el pan duro","la fruta pasada","el queso que huele","el pescado que huele","la basura sin sacar","el reciclaje sin separar","el coche sin gasolina","la ITV caducada","la multa de aparcamiento","la zona azul","el parquímetro","la grúa","el atasco","la hora punta","el metro abarrotado","el autobús que no pasa","el tren con retraso","el avión con turbulencias","el equipaje perdido","la maleta que no cierra","el pasaporte caducado","el visado denegado","la aduana","el control de seguridad","la cola del supermercado","la caja que cierra","el carrito con rueda loca","la bolsa que se rompe","el ticket perdido","la devolución sin ticket","la garantía caducada","la letra pequeña","la permanencia","la factura de la luz","la factura del gas","la factura del agua","la comunidad de vecinos","la reunión de la comunidad","el presidente de la comunidad","el portero cotilla","la vecina que escucha","el vecino que opina"]);
+
+      var CATEGORIES = ["Personajes famosos","Películas y series","Lugares","Ciudades y países","Objetos","Profesiones","Animales","Comida y bebida","Deportes y juegos","Música","Acciones","Conceptos","Frases y refranes","Naturaleza y clima","Palabras propias","Retos locos"];
+      var CAT_COLORS = {
+        "Personajes famosos":"#ff5d8f","Películas y series":"#7c5cff","Lugares":"#00bfa6","Ciudades y países":"#118ab2","Objetos":"#ff7a29",
+        "Profesiones":"#3d8bfd","Animales":"#8ac926","Comida y bebida":"#ef476f","Deportes y juegos":"#6a4c93","Música":"#e53888",
+        "Acciones":"#f77f00","Conceptos":"#9b5de5","Frases y refranes":"#bc6c25","Naturaleza y clima":"#2a9d8f",
+        "Palabras propias":"#f15bb5","Retos locos":"#ffd23f"
+      };
+
+      function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+      /* Una carta generada al azar: personaje + acción + lugar, o título
+         de película inventada, o manía. No se enumeran: se sortean, así
+         que el mazo de retos no se agota en la práctica. */
+      function randomCombo() {
+        var r = Math.random();
+        if (r < 0.62) return pick(GEN.quien) + " " + pick(GEN.accion) + " " + pick(GEN.donde);
+        if (r < 0.78) return pick(GEN.quien) + " " + pick(GEN.accion);
+        if (r < 0.9) return pick(GEN.peliA) + " " + pick(GEN.peliB);
+        return pick(GEN.miedoA) + " " + pick(GEN.miedoB);
+      }
+      function combosTotal() {
+        return GEN.quien.length * GEN.accion.length * GEN.donde.length +
+          GEN.quien.length * GEN.accion.length +
+          GEN.peliA.length * GEN.peliB.length +
+          GEN.miedoA.length * GEN.miedoB.length;
+      }
+      function bankTotal() {
+        var fixed = 0;
+        CATEGORIES.forEach(function (c) { if (BANKS[c]) fixed += BANKS[c].length; });
+        return fixed + combosTotal();
+      }
+
+      /* Palabras registradas por el jugador en esta sesión */
+      var customWords = [];
+
+      /* Cartas ya vistas en esta sesión: no se repiten entre partidas */
+      var seenThisSession = {};
+      function markSeen(text) { seenThisSession[text] = true; }
+
+      function shuffle(arr) {
+        var a = arr.slice();
+        for (var i = a.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+      }
+
+      function buildDeck(size, activeCats) {
+        var pool = [];
+        var useCustom = activeCats.indexOf("Palabras propias") !== -1 && customWords.length > 0;
+        activeCats.forEach(function (cat) {
+          if (cat === "Palabras propias") return; /* se reparte aparte, ver abajo */
+          if (cat === "Retos locos") {
+            /* Se sortean combinaciones nuevas, evitando las ya vistas en
+               la sesión: el generador renueva el mazo en cada partida. */
+            var made = {}, tries = 0;
+            while (Object.keys(made).length < 900 && tries < 6000) {
+              tries++;
+              var t = randomCombo();
+              if (made[t] || seenThisSession[t]) continue;
+              made[t] = true;
+              pool.push({ text: t, cat: cat });
+            }
+          } else {
+            BANKS[cat].forEach(function (t) { pool.push({ text: t, cat: cat }); });
+          }
+        });
+        /* Sin textos repetidos dentro del mismo mazo, aunque una palabra
+           exista en dos categorías. */
+        var poolSeen = {};
+        pool = pool.filter(function (c) {
+          var key = c.text.toLowerCase();
+          if (poolSeen[key]) return false;
+          poolSeen[key] = true;
+          return true;
+        });
+        var deck;
+        if (useCustom) {
+          /* Las palabras propias se reparten como una categoría más: les toca
+             una parte del mazo según cuántas categorías haya activas, elegidas
+             al azar entre las registradas (antes las que aún no han salido). */
+          var quota = pool.length === 0
+            ? Math.min(customWords.length, size)
+            : Math.min(customWords.length, size, Math.max(1, Math.round(size / activeCats.length)));
+          var freshCustom = shuffle(customWords.filter(function (t) { return !seenThisSession[t]; }));
+          var seenCustom = shuffle(customWords.filter(function (t) { return seenThisSession[t]; }));
+          var customCards = freshCustom.concat(seenCustom).slice(0, quota)
+            .map(function (t) { return { text: t, cat: "Palabras propias" }; });
+          var chosen = {};
+          customCards.forEach(function (c) { chosen[c.text.toLowerCase()] = true; });
+          var rest = pool.filter(function (c) { return !chosen[c.text.toLowerCase()]; });
+          var fresh = rest.filter(function (c) { return !seenThisSession[c.text]; });
+          var need = size - customCards.length;
+          var source = fresh.length >= need ? fresh : rest; /* si se agota lo nuevo, se recicla */
+          deck = shuffle(customCards.concat(shuffle(source).slice(0, need)));
+        } else {
+          var freshAll = pool.filter(function (c) { return !seenThisSession[c.text]; });
+          var sourceAll = freshAll.length >= size ? freshAll : pool; /* si se agota lo nuevo, se recicla */
+          deck = shuffle(sourceAll).slice(0, size);
+        }
+        deck.forEach(function (c) { markSeen(c.text); });
+        return deck;
+      }
+
+      /* ================= ESTADO ================= */
+      var TEAM_COLORS = ["#ff5d8f", "#3d8bfd", "#00bfa6", "#ff7a29"];
+      var TEAM_DEFAULTS = ["Equipo Rosa", "Equipo Azul", "Equipo Verde", "Equipo Naranja"];
+      var settings = { cards: 36, time: 45, cats: {} };
+      CATEGORIES.forEach(function (c) { settings.cats[c] = true; });
+
+      var game = null; /* {teams, deck, round, teamIdx, pile, current, turnGuessed[], timer...} */
+
+      var RULES = {
+        1: { title: "Ronda 1 · Describe con palabras", text: "Explica cada carta hablando todo lo que quieras. Prohibido decir la palabra, partes de ella o deletrearla." },
+        2: { title: "Ronda 2 · Una sola palabra", text: "Las mismas cartas de antes, pero solo puedes decir UNA palabra por carta. Tu equipo tendrá que tirar de memoria." },
+        3: { title: "Ronda 3 · Mímica", text: "Las mismas cartas, solo con gestos y posturas. Prohibido hablar, tararear o hacer ruidos con la boca." }
+      };
+
+      /* ================= AUDIO ================= */
+      var audioCtx = null;
+      function beep(freq, dur, delay, type) {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          var t = audioCtx.currentTime + (delay || 0);
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = type || "sine";
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.18, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(t); osc.stop(t + dur);
+        } catch (e) { /* sin audio no pasa nada */ }
+      }
+      function sndCorrect() { beep(660, 0.12, 0); beep(880, 0.18, 0.1); }
+      function sndPass() { beep(340, 0.1, 0, "triangle"); beep(215, 0.16, 0.09, "triangle"); }
+      function sndEnd() { beep(520, 0.18, 0, "square"); beep(390, 0.18, 0.16, "square"); beep(260, 0.34, 0.32, "square"); if (navigator.vibrate) navigator.vibrate([120, 60, 200]); }
+      function sndTick() { beep(1050, 0.05, 0, "square"); }
+
+      /* ================= UI HELPERS ================= */
+      function $(id) { return document.getElementById(id); }
+      function show(screenId) {
+        var screens = document.querySelectorAll(".screen");
+        for (var i = 0; i < screens.length; i++) screens[i].classList.remove("active");
+        $(screenId).classList.add("active");
+        window.scrollTo(0, 0);
+      }
+      function teamScore(t) { return t.rounds[0] + t.rounds[1] + t.rounds[2]; }
+      function renderScoreboard(elId) {
+        var el = $(elId);
+        el.innerHTML = "";
+        game.teams.forEach(function (t, i) {
+          var chip = document.createElement("div");
+          chip.className = "score-chip" + (game && i === game.teamIdx && elId === "scoreboard-play" ? " turn" : "");
+          chip.innerHTML = '<span class="dot" style="background:' + t.color + '"></span><span></span><span class="pts"></span>';
+          chip.children[1].textContent = t.name;
+          chip.children[2].textContent = teamScore(t);
+          el.appendChild(chip);
+        });
+      }
+
+      /* ================= SETUP UI ================= */
+      var teamInputs = [];
+      function renderTeamList() {
+        var list = $("team-list");
+        list.innerHTML = "";
+        teamInputs = [];
+        var names = currentTeamNames();
+        names.forEach(function (name, i) {
+          var row = document.createElement("div");
+          row.className = "team-row";
+          var dot = document.createElement("span");
+          dot.className = "team-dot";
+          dot.style.background = TEAM_COLORS[i];
+          var input = document.createElement("input");
+          input.type = "text"; input.value = name; input.maxLength = 24;
+          input.setAttribute("aria-label", "Nombre del equipo " + (i + 1));
+          row.appendChild(dot); row.appendChild(input);
+          if (names.length > 2) {
+            var rm = document.createElement("button");
+            rm.type = "button"; rm.className = "remove"; rm.textContent = "✕";
+            rm.setAttribute("aria-label", "Quitar equipo " + (i + 1));
+            rm.addEventListener("click", function () {
+              var vals = currentTeamNames();
+              vals.splice(i, 1);
+              setTeamNames(vals);
+              renderTeamList();
+            });
+            row.appendChild(rm);
+          }
+          list.appendChild(row);
+          teamInputs.push(input);
+        });
+        $("add-team").disabled = names.length >= 4;
+      }
+      var teamNamesState = TEAM_DEFAULTS.slice(0, 2);
+      function currentTeamNames() {
+        if (!teamInputs.length) return teamNamesState.slice();
+        return teamInputs.map(function (inp, i) { return inp.value.trim() || TEAM_DEFAULTS[i]; });
+      }
+      function setTeamNames(vals) { teamNamesState = vals.slice(); teamInputs = []; }
+
+      function renderCatChips() {
+        var wrap = $("cat-chips");
+        wrap.innerHTML = "";
+        CATEGORIES.forEach(function (cat) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.setAttribute("aria-pressed", settings.cats[cat] ? "true" : "false");
+          b.innerHTML = '<span class="dot" style="background:' + CAT_COLORS[cat] + '"></span>';
+          b.appendChild(document.createTextNode(cat));
+          b.addEventListener("click", function () {
+            settings.cats[cat] = !settings.cats[cat];
+            b.setAttribute("aria-pressed", settings.cats[cat] ? "true" : "false");
+          });
+          wrap.appendChild(b);
+        });
+      }
+
+      function renderCustomWords() {
+        var list = $("custom-list");
+        list.innerHTML = "";
+        customWords.forEach(function (word, i) {
+          var li = document.createElement("li");
+          var span = document.createElement("span");
+          span.className = "word-text";
+          span.textContent = word;
+          var rm = document.createElement("button");
+          rm.type = "button"; rm.textContent = "✕";
+          rm.setAttribute("aria-label", "Borrar «" + word + "» de tus palabras propias");
+          rm.addEventListener("click", function () {
+            customWords.splice(i, 1);
+            BANKS["Palabras propias"] = customWords.slice();
+            renderCustomWords();
+            $("custom-feedback").textContent = "«" + word + "» borrada.";
+          });
+          li.appendChild(span); li.appendChild(rm);
+          list.appendChild(li);
+        });
+        $("custom-empty").hidden = customWords.length > 0;
+        $("custom-count").textContent = customWords.length
+          ? "· " + customWords.length + (customWords.length === 1 ? " registrada" : " registradas")
+          : "";
+      }
+
+      function addCustomWords(raw) {
+        var feedback = $("custom-feedback");
+        var parts = raw.split(/[,;\n]+/).map(function (s) { return s.replace(/\s+/g, " ").trim(); })
+          .filter(function (s) { return s.length > 0; });
+        if (parts.length === 0) {
+          feedback.textContent = "Escribe primero una palabra o concepto.";
+          return;
+        }
+        var existing = {};
+        customWords.forEach(function (w) { existing[w.toLowerCase()] = true; });
+        var added = [], repeated = 0, tooLong = 0;
+        parts.forEach(function (word) {
+          if (word.length > 80) { tooLong++; return; }
+          if (existing[word.toLowerCase()]) { repeated++; return; }
+          existing[word.toLowerCase()] = true;
+          customWords.push(word);
+          added.push(word);
+        });
+        BANKS["Palabras propias"] = customWords.slice();
+        renderCustomWords();
+        var msg = "";
+        if (added.length === 1) msg = "«" + added[0] + "» añadida. Entrará al azar en las partidas.";
+        else if (added.length > 1) msg = added.length + " palabras añadidas. Entrarán al azar en las partidas.";
+        if (repeated > 0) msg += (msg ? " " : "") + (repeated === 1 ? "Una ya estaba registrada." : repeated + " ya estaban registradas.");
+        if (tooLong > 0) msg += (msg ? " " : "") + "Alguna era demasiado larga (máx. 80 caracteres) y no se ha añadido.";
+        feedback.textContent = msg;
+        if (added.length > 0) $("custom-input").value = "";
+      }
+
+      function segWire(id, key) {
+        var seg = $(id);
+        var btns = seg.querySelectorAll("button");
+        btns.forEach(function (b) {
+          b.addEventListener("click", function () {
+            btns.forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+            b.setAttribute("aria-pressed", "true");
+            settings[key] = parseInt(b.getAttribute("data-value"), 10);
+          });
+        });
+      }
+
+      /* ================= FLUJO DEL JUEGO ================= */
+      function effectiveCats() {
+        return CATEGORIES.filter(function (c) {
+          return settings.cats[c] && (c !== "Palabras propias" || customWords.length > 0);
+        });
+      }
+
+      function startGame() {
+        var activeCats = effectiveCats();
+        var err = $("setup-error");
+        if (activeCats.length === 0) {
+          err.textContent = settings.cats["Palabras propias"]
+            ? "Registra al menos una palabra propia o activa otra categoría para poder jugar."
+            : "Activa al menos una categoría para poder jugar.";
+          err.classList.add("show");
+          return;
+        }
+        err.classList.remove("show");
+        newGame(currentTeamNames());
+      }
+
+      function newGame(names) {
+        var activeCats = effectiveCats();
+        var teams = names.map(function (n, i) {
+          return { name: n, color: TEAM_COLORS[i], rounds: [0, 0, 0] };
+        });
+        game = {
+          teams: teams,
+          deck: buildDeck(settings.cards, activeCats),
+          round: 1,
+          teamIdx: 0,
+          pile: [],
+          current: null,
+          turnGuessed: [],
+          roundGuessed: [], /* {card, teamIdx} de toda la ronda, para poder corregir errores */
+          timeLeft: settings.time,
+          timerId: null,
+          paused: false,
+          lastTickSec: -1
+        };
+        game.pile = shuffle(game.deck);
+        showPassScreen();
+      }
+
+      function showPassScreen() {
+        renderScoreboard("scoreboard-pass");
+        var banner = $("pass-round-banner");
+        banner.textContent = "Ronda " + game.round + " de 3";
+        banner.style.background = ["", "#00bfa6", "#7c5cff", "#ff5d8f"][game.round];
+        banner.style.color = game.round === 1 ? "#1c1440" : "#fff";
+        $("pass-team-name").textContent = game.teams[game.teamIdx].name;
+        $("pass-team-name").style.color = game.teams[game.teamIdx].color;
+        $("pass-rule-title").textContent = RULES[game.round].title;
+        $("pass-rule-text").textContent = RULES[game.round].text;
+        $("pass-meta").textContent = "Quedan " + game.pile.length + " cartas en esta ronda · " + settings.time + " segundos por turno · Pasar una carta: −5 s";
+        show("screen-pass");
+      }
+
+      function beginTurn() {
+        game.turnGuessed = [];
+        game.timeLeft = settings.time;
+        game.paused = false;
+        $("paused-veil").classList.remove("show");
+        $("pause-btn").textContent = "❚❚";
+        $("penalty-pop").classList.remove("show");
+        $("timer-num").classList.remove("penalty");
+        game.lastTickSec = -1;
+        drawCard();
+        renderScoreboard("scoreboard-play");
+        updatePlayMeta();
+        show("screen-play");
+        startTimer();
+      }
+
+      function drawCard() {
+        game.current = game.pile.shift() || null;
+        if (!game.current) { endRound(); return; }
+        $("card-cat").textContent = game.current.cat;
+        $("card-word").textContent = game.current.text;
+        var card = $("game-card");
+        card.classList.remove("flip");
+        void card.offsetWidth;
+        card.classList.add("flip");
+        renderTurnWords();
+      }
+
+      function renderTurnWords() {
+        var wrap = $("turn-words");
+        var list = $("turn-words-list");
+        list.innerHTML = "";
+        game.turnGuessed.forEach(function (c) {
+          var li = document.createElement("li");
+          li.textContent = c.text;
+          list.appendChild(li);
+        });
+        wrap.hidden = game.turnGuessed.length === 0;
+      }
+
+      function updatePlayMeta() {
+        $("play-meta").textContent = "Ronda " + game.round + " · Quedan " + (game.pile.length + (game.current ? 1 : 0)) + " cartas · Turno de " + game.teams[game.teamIdx].name;
+      }
+
+      function startTimer() {
+        stopTimer();
+        updateTimerUI();
+        game.timerId = setInterval(function () {
+          if (game.paused) return;
+          game.timeLeft = Math.max(0, game.timeLeft - 0.1);
+          updateTimerUI();
+          var sec = Math.ceil(game.timeLeft);
+          if (sec <= 5 && sec >= 1 && sec !== game.lastTickSec) { game.lastTickSec = sec; sndTick(); }
+          if (game.timeLeft <= 0) { timeUp(); }
+        }, 100);
+      }
+      function stopTimer() { if (game && game.timerId) { clearInterval(game.timerId); game.timerId = null; } }
+      function updateTimerUI() {
+        var sec = Math.ceil(game.timeLeft);
+        var num = $("timer-num");
+        num.textContent = sec;
+        var low = game.timeLeft <= 5.05;
+        num.classList.toggle("low", low);
+        var fill = $("timer-fill");
+        fill.style.width = (settings.time ? (game.timeLeft / settings.time) * 100 : 0) + "%";
+        fill.classList.toggle("low", low);
+      }
+
+      function onGot() {
+        if (game.paused || !game.current) return;
+        sndCorrect();
+        game.teams[game.teamIdx].rounds[game.round - 1]++;
+        game.turnGuessed.push(game.current);
+        game.roundGuessed.push({ card: game.current, teamIdx: game.teamIdx });
+        game.current = null;
+        renderScoreboard("scoreboard-play");
+        if (game.pile.length === 0) { stopTimer(); endRound(); return; }
+        drawCard();
+        updatePlayMeta();
+      }
+
+      var PASS_PENALTY = 5; /* segundos que cuesta pasar una carta */
+      var penaltyTimeout = null;
+      function showPenalty() {
+        var pop = $("penalty-pop");
+        pop.textContent = "−" + PASS_PENALTY + " s";
+        pop.classList.remove("show");
+        void pop.offsetWidth;
+        pop.classList.add("show");
+        var num = $("timer-num");
+        num.classList.remove("penalty");
+        void num.offsetWidth;
+        num.classList.add("penalty");
+        if (penaltyTimeout) clearTimeout(penaltyTimeout);
+        penaltyTimeout = setTimeout(function () {
+          pop.classList.remove("show");
+          num.classList.remove("penalty");
+        }, 950);
+      }
+
+      function onPass() {
+        if (game.paused || !game.current) return;
+        if (game.pile.length === 0) return; /* es la última carta: no se puede pasar */
+        sndPass();
+        game.timeLeft = Math.max(0, game.timeLeft - PASS_PENALTY);
+        updateTimerUI();
+        showPenalty();
+        if (game.timeLeft <= 0) { timeUp(); return; } /* la penalización agota el turno */
+        game.pile.push(game.current);
+        game.current = null;
+        drawCard();
+        updatePlayMeta();
+      }
+
+      /* Devuelve al mazo una carta marcada como adivinada por error:
+         quita el punto al equipo que lo sumó y la carta vuelve a jugarse. */
+      function returnGuessedCard(card, teamIdx) {
+        var team = game.teams[teamIdx];
+        if (team.rounds[game.round - 1] > 0) team.rounds[game.round - 1]--;
+        for (var i = 0; i < game.roundGuessed.length; i++) {
+          if (game.roundGuessed[i].card === card) { game.roundGuessed.splice(i, 1); break; }
+        }
+        var at = Math.floor(Math.random() * (game.pile.length + 1));
+        game.pile.splice(at, 0, card);
+      }
+
+      function makeReturnButton(card, teamIdx, onReturn) {
+        var li = document.createElement("li");
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "return-word";
+        b.setAttribute("aria-label", "Devolver «" + card.text + "» al mazo y quitar el punto a " + game.teams[teamIdx].name);
+        b.innerHTML = '<span class="dot" style="background:' + game.teams[teamIdx].color + '"></span><span></span><span class="undo" aria-hidden="true">↩</span>';
+        b.children[1].textContent = card.text;
+        b.addEventListener("click", function () { onReturn(card, teamIdx); });
+        li.appendChild(b);
+        return li;
+      }
+
+      function renderTurnEndWords() {
+        var list = $("turnend-words-list");
+        list.innerHTML = "";
+        game.turnGuessed.forEach(function (card) {
+          list.appendChild(makeReturnButton(card, game.teamIdx, function (c, teamIdx) {
+            var idx = game.turnGuessed.indexOf(c);
+            if (idx !== -1) game.turnGuessed.splice(idx, 1);
+            returnGuessedCard(c, teamIdx);
+            $("turnend-count").textContent = game.turnGuessed.length;
+            $("turnend-return-note").textContent = "«" + c.text + "» ha vuelto al mazo y se ha quitado el punto.";
+            renderTurnEndWords();
+          }));
+        });
+        $("turnend-words-wrap").hidden =
+          game.turnGuessed.length === 0 && !$("turnend-return-note").textContent;
+      }
+
+      function timeUp() {
+        stopTimer();
+        sndEnd();
+        if (game.current) { game.pile.push(game.current); game.current = null; }
+        $("turnend-team").textContent = game.teams[game.teamIdx].name;
+        $("turnend-count").textContent = game.turnGuessed.length;
+        $("turnend-return-note").textContent = "";
+        renderTurnEndWords();
+        show("screen-turnend");
+      }
+
+      function renderRoundStandings() {
+        var table = $("roundend-table");
+        table.innerHTML = "<tr><th>Equipo</th><th class='pts'>R1</th><th class='pts'>R2</th><th class='pts'>R3</th><th class='pts'>Total</th></tr>";
+        var sorted = game.teams.slice().sort(function (a, b) { return teamScore(b) - teamScore(a); });
+        sorted.forEach(function (t, i) {
+          var tr = document.createElement("tr");
+          if (i === 0) tr.className = "leader";
+          tr.innerHTML = "<td></td><td class='pts'>" + t.rounds[0] + "</td><td class='pts'>" + t.rounds[1] + "</td><td class='pts'>" + t.rounds[2] + "</td><td class='pts'>" + teamScore(t) + "</td>";
+          tr.children[0].textContent = (i === 0 ? "★ " : "") + t.name;
+          table.appendChild(tr);
+        });
+      }
+
+      function updateRoundEndTexts() {
+        var title = $("roundend-title");
+        var sub = $("roundend-sub");
+        var btn = $("next-round-btn");
+        if (game.pile.length > 0) {
+          /* Se ha devuelto alguna carta: la ronda aún no ha acabado. */
+          title.textContent = "¡Aún queda ronda por jugar!";
+          sub.textContent = "Has devuelto " + game.pile.length + (game.pile.length === 1 ? " carta" : " cartas") +
+            " al mazo. La ronda " + game.round + " seguirá con " + (game.pile.length === 1 ? "esa carta" : "esas cartas") + " en el siguiente turno.";
+          btn.textContent = "Seguir la ronda " + game.round + " →";
+        } else if (game.round < 3) {
+          title.textContent = "¡Ronda " + game.round + " completada!";
+          sub.textContent = "Las mismas " + game.deck.length + " cartas vuelven al mazo, barajadas. Ahora toca la ronda " + (game.round + 1) + ": " + RULES[game.round + 1].title.split("· ")[1] + ".";
+          btn.textContent = "Empezar la ronda " + (game.round + 1) + " →";
+        } else {
+          title.textContent = "¡Fin de la partida!";
+          sub.textContent = "Ya se han jugado las 3 rondas.";
+          btn.textContent = "Ver el resultado final →";
+        }
+      }
+
+      function renderRoundEndWords() {
+        var list = $("roundend-words-list");
+        list.innerHTML = "";
+        game.roundGuessed.forEach(function (entry) {
+          list.appendChild(makeReturnButton(entry.card, entry.teamIdx, function (card, teamIdx) {
+            returnGuessedCard(card, teamIdx);
+            $("roundend-return-note").textContent =
+              "«" + card.text + "» ha vuelto al mazo y se ha quitado el punto a " + game.teams[teamIdx].name + ".";
+            renderRoundStandings();
+            updateRoundEndTexts();
+            renderRoundEndWords();
+          }));
+        });
+        $("roundend-words-wrap").hidden =
+          game.roundGuessed.length === 0 && !$("roundend-return-note").textContent;
+      }
+
+      function endRound() {
+        stopTimer();
+        $("roundend-return-note").textContent = "";
+        updateRoundEndTexts();
+        renderRoundStandings();
+        renderRoundEndWords();
+        show("screen-roundend");
+      }
+
+      function showFinal() {
+        var sorted = game.teams.slice().sort(function (a, b) { return teamScore(b) - teamScore(a); });
+        var winner = sorted[0];
+        var tied = sorted.length > 1 && teamScore(sorted[1]) === teamScore(winner);
+        $("final-winner").textContent = tied ? "¡Empate!" : "Gana " + winner.name;
+        $("final-sub").textContent = tied
+          ? winner.name + " y " + sorted[1].name + " empatan con " + teamScore(winner) + " cartas. ¿Desempate con otra partida?"
+          : winner.name + " se lleva la partida con " + teamScore(winner) + " cartas adivinadas.";
+        var podium = $("final-podium");
+        podium.innerHTML = "";
+        var medals = ["🥇", "🥈", "🥉", "🎖️"];
+        sorted.forEach(function (t, i) {
+          var row = document.createElement("div");
+          row.className = "podium-row" + (i === 0 ? " first" : "");
+          row.innerHTML = '<span class="medal">' + medals[i] + '</span><span class="dot" style="width:16px;height:16px;border-radius:50%;border:2.5px solid var(--line);background:' + t.color + ';display:inline-block"></span><span></span><span class="pts"></span>';
+          row.children[2].textContent = t.name;
+          row.children[3].textContent = teamScore(t);
+          podium.appendChild(row);
+        });
+        var table = $("final-table");
+        table.innerHTML = "<tr><th>Equipo</th><th class='pts'>Describir</th><th class='pts'>1 palabra</th><th class='pts'>Mímica</th><th class='pts'>Total</th></tr>";
+        sorted.forEach(function (t) {
+          var tr = document.createElement("tr");
+          tr.innerHTML = "<td></td><td class='pts'>" + t.rounds[0] + "</td><td class='pts'>" + t.rounds[1] + "</td><td class='pts'>" + t.rounds[2] + "</td><td class='pts'>" + teamScore(t) + "</td>";
+          tr.children[0].textContent = t.name;
+          table.appendChild(tr);
+        });
+        show("screen-final");
+      }
+
+      /* ================= EVENTOS ================= */
+      $("add-team").addEventListener("click", function () {
+        var vals = currentTeamNames();
+        if (vals.length >= 4) return;
+        vals.push(TEAM_DEFAULTS[vals.length]);
+        setTeamNames(vals);
+        renderTeamList();
+      });
+      $("start-game").addEventListener("click", function () { beep(520, 0.06, 0); startGame(); });
+      $("begin-turn").addEventListener("click", beginTurn);
+      $("got-btn").addEventListener("click", onGot);
+      $("pass-btn").addEventListener("click", onPass);
+      $("pause-btn").addEventListener("click", function () {
+        game.paused = !game.paused;
+        $("pause-btn").textContent = game.paused ? "▶" : "❚❚";
+        $("paused-veil").classList.toggle("show", game.paused);
+      });
+      $("next-team-btn").addEventListener("click", function () {
+        game.teamIdx = (game.teamIdx + 1) % game.teams.length;
+        showPassScreen();
+      });
+      $("next-round-btn").addEventListener("click", function () {
+        if (game.pile.length > 0) {
+          /* Cartas devueltas al final de la ronda: se sigue en la misma ronda. */
+          game.pile = shuffle(game.pile);
+          game.teamIdx = (game.teamIdx + 1) % game.teams.length;
+          showPassScreen();
+        } else if (game.round < 3) {
+          game.round++;
+          game.roundGuessed = [];
+          game.pile = shuffle(game.deck);
+          game.teamIdx = (game.teamIdx + 1) % game.teams.length;
+          showPassScreen();
+        } else {
+          showFinal();
+        }
+      });
+      $("play-again").addEventListener("click", function () {
+        newGame(game.teams.map(function (t) { return t.name; }));
+      });
+      $("back-setup").addEventListener("click", function () {
+        renderTeamList();
+        show("screen-setup");
+      });
+
+      $("custom-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        addCustomWords($("custom-input").value);
+        $("custom-input").focus();
+      });
+
+      /* ================= EXPORTAR / IMPORTAR =================
+         Cande Boom es un único archivo HTML: descargarlo es llevárselo
+         entero, con todo el banco de cartas y las palabras propias
+         registradas ya dentro de la copia. */
+      function downloadFile(name, content, type) {
+        var blob = new Blob([content], { type: type });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }
+      function exportGame() {
+        var clone = document.documentElement.cloneNode(true);
+        /* La copia arranca en la pantalla de ajustes, limpia. */
+        clone.querySelectorAll(".screen").forEach(function (s) { s.classList.remove("active"); });
+        var setup = clone.querySelector("#screen-setup");
+        if (setup) setup.classList.add("active");
+        ["team-list", "cat-chips", "custom-list"].forEach(function (id) {
+          var el = clone.querySelector("#" + id);
+          if (el) el.innerHTML = "";
+        });
+        var err = clone.querySelector("#setup-error");
+        if (err) { err.classList.remove("show"); err.textContent = ""; }
+        ["custom-feedback", "export-feedback"].forEach(function (id) {
+          var el = clone.querySelector("#" + id);
+          if (el) el.textContent = "";
+        });
+        var html = "<!doctype html>\n" + clone.outerHTML;
+        /* Las palabras propias viajan dentro del archivo descargado. */
+        html = html.replace("var customWords = [];",
+          "var customWords = " + JSON.stringify(customWords) + ";");
+        downloadFile("cande-boom.html", html, "text/html;charset=utf-8");
+        $("export-feedback").textContent = customWords.length
+          ? "Descargado con tus " + customWords.length + " palabras propias dentro. Ábrelo en cualquier navegador para jugar."
+          : "Descargado. Ábrelo en cualquier navegador para jugar, sin conexión.";
+      }
+      $("export-game").addEventListener("click", exportGame);
+      $("export-words").addEventListener("click", function () {
+        if (!customWords.length) {
+          $("custom-feedback").textContent = "Todavía no hay palabras propias que descargar: registra alguna primero.";
+          return;
+        }
+        downloadFile("cande-boom-palabras-propias.txt",
+          customWords.join("\n") + "\n", "text/plain;charset=utf-8");
+        $("custom-feedback").textContent = "Descargadas " + customWords.length + " palabras propias. Impórtalas en cualquier copia de Cande Boom para recuperarlas.";
+      });
+      $("import-words").addEventListener("change", function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () { addCustomWords(String(reader.result || "")); };
+        reader.onerror = function () {
+          $("custom-feedback").textContent = "No se pudo leer ese archivo. Prueba con un .txt con una palabra por línea.";
+        };
+        reader.readAsText(file);
+        e.target.value = "";
+      });
+
+      /* Init */
+      $("bank-count").textContent = bankTotal().toLocaleString("es-ES");
+      renderTeamList();
+      renderCatChips();
+      renderCustomWords();
+      segWire("seg-cards", "cards");
+      segWire("seg-time", "time");
+    </script>
+  </body>
+</html>
